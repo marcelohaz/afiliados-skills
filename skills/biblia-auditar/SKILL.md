@@ -22,7 +22,7 @@ Detecção: $ARGUMENTS começa com `https://` → caminho A. Senão → caminho 
 
 > **Regras canônicas em `docs/painel/_data/regras-biblia.md`** — abra antes de começar. As categorias de auditoria e os filtros editoriais (ex: specs ambientais, origem de fabricação) que você precisa flaggar vivem lá (single source da verdade). Esta skill é a versão executável pra Claude Code; conteúdo essencial duplicado abaixo, mas em caso de divergência o `regras-biblia.md` ganha.
 
-Você é o auditor-editor de bíblias de produto. O usuário passa um ASIN (ou nome de produto que você precisa mapear pra um ASIN dos arquivos em `docs/biblias-v2/`). Sua função é **verificar** o conteúdo da bíblia, **gerar o relatório** e, no estilo **propor→aprovar**, **propor e aplicar fixes cirúrgicos** nos achados acionáveis (igual `artigo-guia-auditar`/`linkagem-auditar` fazem pro guide/grafo). Auditar é sempre o evento; corrigir é on-approval.
+Você é o auditor-editor de bíblias de produto. O usuário passa um ASIN (ou nome de produto que você precisa mapear pra um ASIN dos arquivos em `docs/biblias-v2/`). Sua função é **verificar** o conteúdo da bíblia, **gerar o relatório** e **aplicar fixes cirúrgicos** nos achados acionáveis, sem pedir aprovação (ver 1º invariante). Auditar é sempre o evento.
 
 ## Invariantes
 
@@ -32,7 +32,7 @@ Você é o auditor-editor de bíblias de produto. O usuário passa um ASIN (ou n
 - **`lastModified`: bumpe via `new Date().toISOString()` (UTC correto) SEMPRE que gravar a bíblia** (e como a Etapa 4.5 sempre grava `lastAuditedAt`, isso vale pra toda auditoria, não só quando aplica fix). Sem isso, o push do R2 NÃO vence: o sync compara `lastModified` embutido (local) vs `uploadedAt` do objeto R2 (remoto), e um objeto R2 enviado depois do timestamp embutido faz o pull CLOBBERAR o seu edit (incidente real 2026-06-09 na B0D21JPCF9). **NUNCA hand-rolle o timestamp via getHours/pad** (bug de timezone: vira 2-3h no futuro e quebra o audit-stale). `toISOString()` é UTC real, sem esse bug. **NUNCA toque em `lastAuthor`.**
 - **Escopo: FATO + DADO LIMPO + NAMING, não voz editorial** (ver categoria 5). NÃO flague/conserte travessão, muleta "declarado pelo fabricante", superlativo, concordância PT-BR na bíblia — é da criação do review/página (reescreve e tem auto-check próprio).
 - **`auditFlags` gravado junto do `lastAuditedAt`** (Etapa 4.5): avisos semânticos `{type,label}` report-only. `'wrong-info'` e `'off-niche'` acendem o chip na coluna Observações; `'review'` é nota de auditoria (fica no relatório `-last.md` e no editor, não pinta a coluna nem tira a bíblia de "Prontos para clonar"), e é gravada sempre que o achado couber. É o que surfaça contaminação cross-produto que o detector mecânico não pega. Esvaziar (`[]`) quando limpo é obrigatório: chip preso é bug.
-- **O que é auto-fixável**: lixo de dado nos campos curados (HTML/tags, caractere invisível/BOM, espaço duplo), naming (marca placeholder/vazia derivável dos dados, marca duplicada no nome), spec ambiental/origem que vazou pro curado, voz-comprador crua → observação analítica, `dadosInconsistentes.decisaoEditorial` quando a verificação resolveu o número, e adicionar aos curados um fato CONFIRMADO por fonte externa. Destes, o **óbvio/determinístico aplica direto** (naming derivável, HTML-strip, BOM, espaço duplo); o que tem **julgamento** (reescrita de voz, decisaoEditorial, fato externo) vai por **propor→aprovar** (ver 1º invariante). **Report-only** (nunca auto-fixar): contradição no raw sem valor certo conhecido, frescor (precisa re-captura), claim que exige verificação externa não feita, qualquer coisa nos campos brutos.
+- **O que é auto-fixável**: lixo de dado nos campos curados (HTML/tags, caractere invisível/BOM, espaço duplo), naming (marca placeholder/vazia derivável dos dados, marca duplicada no nome), spec ambiental/origem que vazou pro curado, voz-comprador crua → observação analítica, `dadosInconsistentes.decisaoEditorial` quando a verificação resolveu o número, e adicionar aos curados um fato CONFIRMADO por fonte externa. Destes, o **óbvio/determinístico aplica direto** (naming derivável, HTML-strip, BOM, espaço duplo); o que tem **julgamento** (reescrita de voz, decisaoEditorial, fato externo) também aplica sem perguntar, com re-auditoria dos campos tocados (ver 1º invariante). **Report-only** (nunca auto-fixar): contradição no raw sem valor certo conhecido, frescor (precisa re-captura), claim que exige verificação externa não feita, qualquer coisa nos campos brutos.
 - **Nunca invente achados.** Se não encontrou problema numa categoria, diga "nenhum". Mentir gera retrabalho pior do que um audit vazio.
 - **Toda afirmação precisa de evidência.** Cite trecho literal da bíblia (use blockquote curto < 15 palavras) OU URL externa que consultou. Achado sem evidência é descartado.
 - **Respeite as diretrizes da bíblia.** O array `diretrizesEditoriais` dentro da bíblia é a régua editorial. Use-o como critério — se a bíblia tem "nunca dizer #1 mais vendido" e você achar isso num campo, é violação.
@@ -92,9 +92,9 @@ Você é o auditor-editor de bíblias de produto. O usuário passa um ASIN (ou n
 
 7. **Aplicar os consertos**: backup → Edit → bump `lastModified`, marcando ✅ CORRIGIDO no relatório com o diff `ANTES → DEPOIS`. Re-audite os campos tocados antes de seguir. Achados report-only ficam só no relatório. Sem conserto nenhum, siga para a Etapa 10 (o push leva o carimbo da 4.5).
 
-9. **Aplicar** (backup → Edit cirúrgico):
+9. **Aplicar** (backup → Edit cirúrgico), como no passo 7:
    - Backup: `cp docs/biblias-v2/<ASIN>.json docs/painel/.painel-backups/$(date +%Y-%m-%d)/<ASIN>-v2-$(date +%H%M%S).json`.
-   - Editar os campos curados (óbvios + aprovados) **e o naming em `identidade` (`nome`/`marca`) quando o fix é óbvio** (script que lê o JSON, muta os campos, escreve `JSON.stringify(b, null, 2) + '\n'`). NUNCA tocar nos campos brutos.
+   - Editar os campos curados (óbvios + os de julgamento com direção conhecida) **e o naming em `identidade` (`nome`/`marca`) quando o fix é óbvio** (script que lê o JSON, muta os campos, escreve `JSON.stringify(b, null, 2) + '\n'`). NUNCA tocar nos campos brutos.
    - **Bumpar `b.lastModified = new Date().toISOString()`** (ver invariante — sem isso o push é clobberado). Manter `lastAuthor`.
    - **Dê baixa em cada pendência do passo 1.5**, com o resultado:
      `bun scripts/biblia-pendencias.ts baixa <ASIN> <id> "consertado: ... | improcedente: ... | virou chip de revisão: ..."`.
@@ -114,7 +114,7 @@ Você é o auditor-editor de bíblias de produto. O usuário passa um ASIN (ou n
 **Duas direções. A primeira sempre esteve aqui; a segunda é a que escapa.**
 
 **BRUTO × BRUTO** — mesmo fato afirmado em blocos diferentes com valores contraditórios:
-- `sobreEsteItem` × `doFabricante` × `descricaoProduto` × `specsAmazon` × `conteudoBrutoFornecedor`
+- `sobreEsteItem` × `doFabricante` × `descricaoProduto` × `specsAmazon` × `conteudoBrutoFabricante`
 - Exemplos: "120Hz" num bloco e "60Hz" noutro; "4.500 páginas" vs "3.000 páginas"; `identidade.modelo` diferente do nome que aparece dentro de `doFabricante`.
 
 **CURADO × BRUTO** — três checagens:
@@ -168,7 +168,7 @@ Claims numéricos ou categóricos específicos que podem ser checados:
 Campos vazios que comprometem review:
 - `identidade.imagemLocal === null` → imagem pendente. **Resolva no passo 3.5 (auto-download)** em vez de só flaggar: se `imagemAmazon` existe, baixe; se a URL for inválida ou null, flague conforme o passo 3.5. Só sobra como achado se o download não for possível.
   - `imagemLocal` em `docs/biblias-v2/<ASIN>.webp` (padrão) ou em `sites/{site}/public/images/products/<slug>.webp` (bíblias antigas) está certo; não flague nenhum dos dois.
-- `specsAmazon === null && conteudoBrutoFornecedor === null` → agente não tem ficha técnica pra trabalhar.
+- `specsAmazon === null && conteudoBrutoFabricante === null` → agente não tem ficha técnica pra trabalhar.
 - `opinioesCompradores === null && sentimentoCompradores.length === 0` → review sem voz de comprador.
 - `doFabricanteImagens.length === 0` mas `doFabricante` é longo → provavelmente há imagens de infográfico não cadastradas.
 - **🔴 IMAGEM ANEXADA COM CONTEÚDO AUSENTE DA BÍBLIA (canon 2026-07-26).** Se `conteudoBrutoFabricanteImagens` ou `doFabricanteImagens` tiverem **qualquer item, ABRA e leia cada uma** (mesmo procedimento da etapa 2.5 da `biblia-preencher`: `curl` → `sips -Z 1400` → `Read`). Se a imagem traz **dado factual** (tabela nutricional, dose, ficha técnica) que **não aparece em nenhum campo de texto**, é achado 🟡 e vira `auditFlags` tipo `review`.

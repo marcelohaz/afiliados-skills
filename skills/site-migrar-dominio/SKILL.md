@@ -171,8 +171,9 @@ Aconteceu duas vezes na rede, e as duas foram reportadas como concluídas antes 
    Em seguida, `cfAccount` do domínio novo em `docs/painel/domains.json` (`nenhum` → `marcelo`/`barbara`),
    como no `8929236b3`.
 3. **Apontar o NS** — passo HUMANO no Registro.br. **Entregue o script de nameserver pronto, colado
-   inteiro no chat** (skill `registro-br-ns`), nunca só o par: o Marcelo não roda terminal e não muda
-   NS domínio a domínio na mão.
+   inteiro no chat** (programa `../shared-scripts/cloudflare/registro-br-nameservers.js`; a skill
+   `registro-br-ns`, que monta o script, é do Rank and Rent), nunca só o par: o Marcelo não roda
+   terminal e não muda NS domínio a domínio na mão.
 4. **Esperar a publicação da delegação: ~1-2h** (medido 07/09/2026). Antes disso o RDAP do Registro.br
    mostra `nicbr waiting activation` e o pai `.br` ainda devolve os NS antigos — **não é falha da
    troca**, é a fila deles. Não re-peça a troca nesse intervalo.
@@ -404,7 +405,7 @@ nada denuncia. `git mv` já entra staged; a edição que vem depois (`sed`, `Edi
 porque todo gate que lê a árvore de trabalho ou o `dist/` passa limpo com o defeito presente.
 
 ### 12. Reportar a migração antes de conferir o HEAD
-Corolário da 10, e o motivo de ela sobreviver: as duas reincidências foram **reportadas como
+Corolário da 11, e o motivo de ela sobreviver: as duas reincidências foram **reportadas como
 concluídas** e o erro apareceu depois, na conferência. O relatório final só sai depois do gate
 pós-commit — "testei com `curl` e deu 200" prova o que está no ar, não o que está commitado.
 

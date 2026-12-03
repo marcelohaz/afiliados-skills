@@ -12,7 +12,7 @@ description: "Troca o link dos produtos que não se compram mais na Amazon (pág
 
 Regra do Marcelo (24/09, 02/10, 03/10 e 19/10/2026): produto que não dá para comprar ganha outro link, e o nome, o review e a foto do card ficam. O Google não avalia o link da Amazon (todo link tem nofollow e nenhum está nos dados estruturados), então a posição do artigo não muda. *"Enviar cliente pra produto inválido é ruim, ele vai achar que o artigo é ruim e sair"* (19/10/2026).
 
-A regra completa (o que troca, a ordem dos substitutos, qual anúncio escolher) está em `site-portar-wordpress`, item "Produtos da Amazon"; a ferramenta é `scripts/disponibilidade-amazon.ts` (o cabeçalho dela tem o laço de leitura). Esta skill é o procedimento de ponta a ponta, montado em 19/10/2026 quando 17 sites portados passaram pela troca (206 cards em 109 artigos).
+A regra completa (o que troca, a ordem dos substitutos, qual anúncio escolher) está em `site-portar-wordpress`, item "Os indisponíveis"; a ferramenta é `scripts/disponibilidade-amazon.ts` (o cabeçalho dela tem o laço de leitura). Esta skill é o procedimento de ponta a ponta, montado em 19/10/2026 quando 17 sites portados passaram pela troca (206 cards em 109 artigos).
 
 Caso-origem (19/10/2026): nos ports antigos, "Não disponível" esperava uma 2ª leitura que atrasou; 535 dos 2.322 produtos estavam indisponíveis, 130 de 311 no compraguia. Desde então "Não disponível" troca já, na 1ª leitura.
 

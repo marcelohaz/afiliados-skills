@@ -29,7 +29,7 @@ Sub-agents com `model: opus` no Agent tool; o alias resolve para o Opus mais nov
 Preencher bíblia em massa é estruturalmente MAIS seguro que clonar artigo, porque **não há etapa comparativa** (cada bíblia é destilada só dos próprios dados brutos, sem justaposição de produtos — o brand-swap do clone vinha do guia/lineup, que aqui não existe). Os guards abaixo garantem isso:
 
 1. **Isolamento estrito.** 1 sub-agent por ASIN, conversa fresh, vê **SÓ** os dados brutos daquela bíblia. NUNCA um prompt com várias bíblias, NUNCA contexto compartilhado entre itens. O prompt diz também **onde não ler**: "não leia nada fora de `RUN/antes/{ASIN}-antes.json`, das imagens desta bíblia e dos arquivos da régua". O scratchpad é compartilhado entre lotes da mesma sessão: em 01/11/2026 o sub-agent da B0D4F3R92J leu os payloads de outro lote para decidir um campo (nada vazou, conferido). (É o mecanismo nº1 — mesma lógica "conversa fresh, isolada, sem cross-contamination" da `pagina-produto-criar-em-massa`.)
-2. **Sub-agent RETORNA JSON; a skill-mãe ESCREVE.** Nada de sub-agent gravando arquivo (evita race). A skill-mãe grava serialmente, chaveando por ASIN.
+2. **Sub-agent RETORNA JSON; a skill-mãe ESCREVE.** Sub-agent nunca grava em `docs/biblias-v2/` (evita race); o payload dele vai em arquivo no scratchpad (Etapa 2). A skill-mãe grava serialmente, chaveando por ASIN.
 3. **Trava de ASIN.** O sub-agent devolve o `asin` no JSON. A skill-mãe **confere `asin_retornado == asin_pedido` ANTES de gravar**. Mismatch → descarta aquele resultado, re-dispara (pega qualquer mix-up A→B).
 4. **Exclusão na entrada (Etapa 0.4):** bíblia **contaminada** (`contaminado: true` no painel = `check-contamination.ts` com hard issue tipo `cross-brand-mention`) **NÃO entra no lote** — preencher com info de outro produto propaga o erro. Vai pra lista "corrigir à mão antes" (a singular `biblia-preencher` tem o tratamento por-campo + revisão humana). Idem bíblia **sem dados brutos** (nada pra destilar).
 5. **Post-check de leak por bíblia (Etapa 2.5):** a curadoria gravada não pode citar **nome/marca/modelo de OUTRO produto do lote**. Se vazar → flag no relatório + não grava aquele (re-dispara isolado).
@@ -76,7 +76,7 @@ Preencher bíblia em massa é estruturalmente MAIS seguro que clonar artigo, por
    Manter `hard` como bloqueio é a decisão certa: `brand-mismatch` PODE ser ficha capturada de outra marca, e admitir todas automaticamente deixaria spec errada ser curada como se fosse do produto.
    - **Preenchível** (pend + tem dado bruto + não-hard-contaminada + sem poucas opiniões, ou com o aviso de opinião desligado, ou com `--com-poucas-opinioes`) → **ENTRA no lote**.
 
-0.5. **Imprimir o plano** (tabela ASIN, nome, ENTRA/PULA/EXCLUI + motivo, nº no lote, estimativa ~1-3 min/leva) **e disparar na mesma mensagem** — sem `S/N` (canon 24/07: o pré-flight é a barreira). Defina `RUN` = `<scratchpad>/biblia-lote-{YYYYMMDD-HHMM}` e crie `RUN/payloads/` e `RUN/antes/`.
+0.5. **Imprimir o plano** (tabela ASIN, nome, ENTRA/PULA/EXCLUI + motivo, nº no lote e de levas) **e disparar na mesma mensagem** — sem `S/N` (canon 24/07: o pré-flight é a barreira). Defina `RUN` = `<scratchpad>/biblia-lote-{YYYYMMDD-HHMM}` e crie `RUN/payloads/` e `RUN/antes/`.
 
 0.6. **Snapshots `-antes.json` (OBRIGATÓRIO — sem eles o aplicador REPROVA tudo).** Pra cada ASIN que ENTRA: `cp docs/biblias-v2/{ASIN}.json RUN/antes/{ASIN}-antes.json`. O `biblia-aplicar.ts` exige o snapshot pra guarda de não-perda e de ASIN (`sem snapshot -antes.json` = REPROVADA, e reprovada não é gravada).
 
@@ -112,7 +112,7 @@ Trava de ASIN, backup no padrão canônico, merge dos 7 campos, bump de `lastMod
    ```bash
    bun scripts/biblia-aplicar.ts RUN/payloads RUN/antes [--imagens] [--dry-run]
    ```
-   **`--imagens` é OBRIGATÓRIO no modo `--enriquecer`/backfill de imagem**: é a única forma de o script carimbar `imagensVerificadasEm` (biblia-aplicar.ts:80/252). Sem a flag, a bíblia não sai do backlog e o próximo run refaz tudo.
+   **`--imagens` é OBRIGATÓRIO no modo `--enriquecer`/backfill de imagem**: é a única forma de o script carimbar `imagensVerificadasEm` (flag `--imagens` do `biblia-aplicar.ts`). Sem a flag, a bíblia não sai do backlog e o próximo run refaz tudo.
 
    **No modo normal também, quando os sub-agents leram as imagens anexadas** (o normal manda ler: Invariantes): use `--imagens` para carimbar `imagensVerificadasEm` (lote de 4 proteínas da carne, 25/10/2026). Desde 01/11/2026 o rastro de correção cita "na leitura da imagem anexada" só na bíblia cujo payload tem `imagensLidas` não vazio (`scripts/lib/biblia-origem.ts`); antes, a flag do lote punha a imagem no rastro de toda bíblia, inclusive a que não tinha imagem (B0CLTPC715).
 
@@ -136,8 +136,6 @@ Trava de ASIN, backup no padrão canônico, merge dos 7 campos, bump de `lastMod
 
    ⚠️ **REPROVAÇÃO DE GUARDA NÃO É SINAL DE DADO RUIM ATÉ SER INVESTIGADA.** Nos 4 casos de 2026-07-30 o dado estava bom e a guarda é que estava torta. Reprovar sempre **bloqueia a escrita**, então falso positivo custa retrabalho, nunca dado corrompido. **Investigue antes de "consertar" o dado pra guarda passar** — esse conserto é que quebra a bíblia. Se a guarda estiver errada, conserte o script e re-rode.
 
-2.6. **Reler do R2 ~60s depois do push.** `enviado` **não é prova** (ver guarda (a)). Confirme que `imagensVerificadasEm` está lá de verdade. Se a reversão atingir sempre o MESMO conjunto de bíblias, é invalidez de schema, não concorrência — não saia acusando escritor concorrente, e note que `lastAuthor` é campo de CONTEÚDO (os scripts de sync nunca o tocam), então ele não identifica quem fez o upload.
-
 ### Etapa 2.5 — Leak reprovado pelo aplicador
 
 Bíblia reprovada por leak (marca+modelo de outro ASIN do lote) não foi gravada: re-dispare aquele sub-agent isolado (máx. 2x). Não convergiu → fica fora e sai no relatório com o ASIN alheio.
@@ -148,6 +146,8 @@ Bíblia reprovada por leak (marca+modelo de outro ASIN do lote) não foi gravada
 bun scripts/sync-biblias-r2.ts --apply --push 2>&1 | tail -5
 ```
 Conferir que as linhas dos ASINs do lote dizem `enviado`/`local mais novo`, NÃO `recebido` (com o bump do lastModified o push vence). Se vier `recebido` em algum → o pull clobberou (timestamp não bumpado): re-aplicar o bump + re-push.
+
+2.6. **Reler do R2 ~60s depois do push.** `enviado` **não é prova** (ver guarda (a)). Confirme que `imagensVerificadasEm` está lá de verdade. Se a reversão atingir sempre o MESMO conjunto de bíblias, é invalidez de schema, não concorrência — não saia acusando escritor concorrente, e note que `lastAuthor` é campo de CONTEÚDO (os scripts de sync nunca o tocam), então ele não identifica quem fez o upload.
 
 ### Etapa 4 — Audit encadeado (`--audit`)
 
@@ -172,7 +172,7 @@ Default sem `--audit`: não audita (mas é o passo recomendado). A delegação r
 1. **Bíblia só no R2** (não no Mac): o sync 0.1 resolve; sem ele, "bíblia não encontrada" pra ASINs criados no painel por outra pessoa. Caso real: lote de panela elétrica.
 2. **Clobber do lastModified**: bump via `toISOString()` (UTC real). Sem isso o `--push` vira `recebido` e o edit some. NUNCA hand-roll timestamp (timezone bug 2-3h no futuro).
 3. **Contaminação na ENTRADA**: o guard nº4 exclui hard-contaminadas; o resto é isolamento puro. NÃO tente "comparar" bíblias pra divergir — criação escreve livre (ver `afiliados.regras.criacao-escreve-livre-dedup-no-audit`).
-4. **Race de escrita**: sub-agent NUNCA grava; só a skill-mãe (serial). Senão 2 sub-agents podem tocar o mesmo arquivo / o sync no meio.
+4. **Race de escrita**: sub-agent NUNCA grava em `docs/biblias-v2/`; só a skill-mãe (serial). Senão 2 sub-agents podem tocar o mesmo arquivo / o sync no meio.
 5. **Régua residual**: mesmo isolado, o sub-agent às vezes deixa voz-comprador ou HTML na curadoria; o `--audit` (ou a `biblia-auditar` depois) é o gate. Travessão e o resto da voz final são do review/página, não da auditoria de bíblia.
 
 ## Limites de segurança (NUNCA faz)

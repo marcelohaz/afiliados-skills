@@ -62,7 +62,7 @@ Pra tudo mais (lineup mudou, 1 link quebrado, 1 FAQ faltando, 1 H2 ausente, trav
 - **Preservar tudo fora do `guideContent`.** Não tocar em title, description, keyword, products, intro do body.
 - **Sem travessão (—).**
 - **Sem inventar.** Cada claim novo (ex: ao integrar um produto) tem origem rastreável na bíblia do ASIN.
-- **Régua de guia canônica** (igual `artigo-guia-escrever`): 5 H2 na ordem, allowlist h2/h3/p/ul/ol/li/strong/em/a, links Amazon tag-aware em FAQ/Marca/Conclusão, hub-and-spoke pra peers, sem voz-comprador.
+- **Régua de guia canônica** (igual `artigo-guia-escrever`): 5 H2 na ordem, allowlist h2/h3/p/ul/ol/li/strong/em/a, links Amazon em FAQ/Marca/Conclusão (`/dp/` cru; busca `/s?k=` com a tag), hub-and-spoke pra peers, sem voz-comprador.
 - **Português brasileiro editorial**, tom analítico.
 
 ## Fluxo
@@ -231,10 +231,10 @@ O artigo deve linkar peer articles DISTINTOS (outros `.mdx` de `reviews/`) segui
 
 ⚠️ **Abaixo de 2 sem link que passe no teste = exceção justificada (canon 2026-08-10, revisto em 27/09/2026).** Se nenhum peer responde a uma decisão do leitor deste artigo (seção "Teste da decisão" da `artigo-guia-escrever`), o artigo fica abaixo de 2 de propósito. **NÃO proponha adicionar link nesse caso**, classifique como exceção justificada. Se pra justificar o link você precisa construir o cenário em que o leitor iria pro outro artigo, o cenário não existe. Até 27/09/2026 havia uma "pré-condição mecânica" (irmão de mesma categoria ainda não linkado obrigava o link); ela caiu porque o bloco "Posts Interessantes" já liga os irmãos de categoria e a regra produzia link protocolar (`produtosanalisados/melhor-fone-de-ouvido-para-academia` → bicicleta ergométrica). Ver "Desempate" na `artigo-guia-escrever`.
 
+Fix (quando NÃO for a exceção acima): adicionar/enxugar peer(s) em spot **contextual** (FAQ/Marca/Vale a pena/Como escolher — **NÃO na Conclusão**, v1.24.0), âncora = keyword do destino (singular), ou remover a repetição. Não bloqueia readyToLock.
+
 ### 9c. `link-sem-decisao` (level=`warn`, canon 2026-09-27)
 Link para outro artigo que não passa no "Teste da decisão" da `artigo-guia-escrever`: está colado no fim de um parágrafo sobre outro assunto, usa frase que cabe em qualquer artigo ("quem combina com outros suplementos", "quem está montando a rotina") ou afirma uma prioridade que não é verdadeira para o produto ("feche a proteína antes de somar vitaminas"). Leia o PARÁGRAFO, não só a frase. Fix (julgamento, propor→aprovar): tirar a frase do link, mantendo o resto do parágrafo. Se o destino ficaria sem nenhum link de entrada (conte em `inboundPeers` de `bun scripts/audit-linkagem.ts {site} --json`), não proponha aqui: registre no relatório e deixe para a `linkagem-auditar`, que enxerga o grafo e repõe a entrada junto. Caso-origem: produtosanalisados, 27/09/2026 (o whey recebia 16 links, 5 deles assim).
-
-Fix (quando NÃO for a exceção acima): adicionar/enxugar peer(s) em spot **contextual** (FAQ/Marca/Vale a pena/Como escolher — **NÃO na Conclusão**, v1.24.0), âncora = keyword do destino (singular), ou remover a repetição. Não bloqueia readyToLock.
 
 ### 10. `travessao` (level=`warn`)
 
@@ -328,7 +328,7 @@ Imprimir o relatório inline no chat. Aplicar direto só o mecânico/determinís
 
 - Allowlist HTML do guia respeitada.
 - Sem travessão.
-- Links Amazon tag-aware (ou crus se config vazia); links internos resolvem.
+- Links Amazon: `/dp/` cru; busca `/s?k=` com a tag (sem a tag se config vazia); links internos resolvem.
 - Sem voz-comprador.
 - `pnpm --filter {site} build` passa (gate final). Se falhar → reverter do backup.
 
@@ -358,7 +358,7 @@ audita o guia do artigo impressora-barata do melhorimpressora
 audita melhorimpressora/impressora-barata (só o guia)
 ```
 
-Args canônico: `Skill(skill="afiliados-skills:artigo-guia-auditar", args="melhorimpressora/impressora-barata")`.
+Args canônico: `Skill(skill="artigo-guia-auditar", args="melhorimpressora/impressora-barata")`.
 
 ## Limitação intrínseca
 

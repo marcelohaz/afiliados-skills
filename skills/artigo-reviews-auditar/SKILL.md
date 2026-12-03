@@ -155,7 +155,7 @@ Se algum requisito falhar, abortar com mensagem clara.
 
 ## Os 33 critérios da análise
 
-(Numeração: 1, 1b, 2-19 com 7b e 10b, 21-29, sem o 20. São 31 entradas, os sufixos `b` contam.)
+(Numeração: 1, 1b, 2-19 com 7b, 7c, 7d e 10b, 21-29, sem o 20. São 33 entradas, os sufixos `b`, `c` e `d` contam.)
 
 ### 25. `ymyl-aviso-repetido` — poda do excedente (🟡, canon 2026-06-25 + 2026-07-30)
 
@@ -721,7 +721,7 @@ escrever depois do número, então o texto encolhe e o que sobra é ficha técni
 - ❌ "contém glúten declarado pelo fabricante" → ✓ "contém glúten"
 - ❌ "sem mg declarada" → ✓ "sem dose específica" / "embutida sem detalhamento"
 
-**Exceção CANÔNICA** (não flag):
+**FLAG "segundo a [marca]" em spec factual**:
 - ❌ "rende 4.500 páginas, segundo a Epson" — atribuir spec de fabricante é muleta (régua v1.21.1); fix = "rende até 4.500 páginas" direto. Atribuição só pra recomendação/calibração ("a HP recomenda 50-100 págs/mês").
 
 ### 21. `naturalidade` (v1.32.0, canon Marcelo 2026-06-10, severidade: 🔴/🟡)

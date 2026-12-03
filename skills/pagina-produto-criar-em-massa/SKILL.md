@@ -1,6 +1,6 @@
 ---
 name: pagina-produto-criar-em-massa
-description: "Cria os 6 campos editoriais (subtitle, shortDescription, pros, cons, specs, fullReview) de várias páginas individuais de produto de um site numa execução só, em paralelo, com a régua da `pagina-produto-criar`. Use quando o pedido é preencher em lote as páginas de produto de um site: todos os stubs vazios (`site`) ou uma lista de ASINs (`site/ASIN1,ASIN2`), com `--audit` opcional para auditar e consertar fato depois. Só preenche stub vazio; no modo com ASINs, cria o stub que faltar quando a bíblia passa no gate do painel. Fecha com um commit do lote, push e sync da VPS."
+description: "Cria os 6 campos editoriais (subtitle, shortDescription, pros, cons, specs, fullReview) de várias páginas individuais de produto de um site numa execução só, em paralelo, com a régua da `pagina-produto-criar`. Use quando o pedido é preencher em lote as páginas de produto de um site: todos os stubs vazios (`site`) ou uma lista de ASINs (`site/ASIN1,ASIN2`), com `--audit` opcional para auditar e consertar fato depois. Só preenche stub vazio; no modo com ASINs, cria o stub que faltar só com pedido explícito do Marcelo e quando a bíblia passa no gate do painel. Fecha com um commit do lote, push e sync da VPS."
 ---
 
 ## Parse de input
@@ -13,7 +13,7 @@ Aceita 2 formatos no $ARGUMENTS, com flag opcional `--audit`:
 **B) Site + lista de ASINs** (modo "subset"):
 - `melhorpretreino/B07XYZ123A,B08ABC456B` → só esses ASINs (filtra pelos slugs/asins correspondentes)
 
-**Flag opcional `ANINHADA=yes`**: passado quando esta skill roda DENTRO de outra em-massa (ex.: a `artigo-clonar-em-massa` criando páginas faltantes no pré-flight 5). Efeito único: **NÃO armar o heartbeat próprio** — há UM só despertar pendente por sessão e o seu substituiria o da mãe, matando a retomada dela (mesma mecânica do `FILA=yes` da clone). Sem a flag mas com outra em-massa comprovadamente viva na sessão, vale a mesma regra — foi o que 2 execuções fizeram por conta própria em 17 e 19/08, e estava certo; agora é régua, não improviso.
+**Flag opcional `ANINHADA=yes`**: passado quando esta skill roda DENTRO de outra em-massa. Efeito único: **NÃO armar o heartbeat próprio** — há UM só despertar pendente por sessão e o seu substituiria o da mãe, matando a retomada dela (mesma mecânica do `FILA=yes` da clone). Sem a flag mas com outra em-massa comprovadamente viva na sessão, vale a mesma regra — foi o que 2 execuções fizeram por conta própria em 17 e 19/08, e estava certo; agora é régua, não improviso.
 
 **Flag opcional `RETOMAR=yes`**: invocação nascida do heartbeat (ver Invariantes → Turno vivo). Re-arme, re-rode o pré-flight e dispare só os stubs ainda vazios; se não sobrou nenhum, `ScheduleWakeup(stop:true)` + relatório curto.
 
@@ -37,7 +37,7 @@ Detecção:
 
 ## Pré-requisitos
 
-1. **Stubs** em `sites/{site}/src/content/products/*.mdx` (via painel: site detail → "+ Nova página de produto"). Faltando, a skill **cria** no passo 2 via `scripts/painel-criar-stubs.ts`, desde que a bíblia passe no gate do painel. Sem bíblia utilizável, aí sim aborta.
+1. **Stubs** em `sites/{site}/src/content/products/*.mdx` (via painel: site detail → "+ Nova página de produto"). Faltando, a skill **cria** no passo 2 via `scripts/painel-criar-stubs.ts`, só com pedido explícito dele (aviso acima) e desde que a bíblia passe no gate do painel. Sem bíblia utilizável, aí sim aborta.
 2. **Bíblias completas** dos produtos correspondentes em `docs/biblias-v2/{ASIN}.json` com `pontosFortes`, `pontosFracos`, `angulosConversao` populados. Pre-flight aborta se alguma bíblia estiver incompleta.
 3. **Site existe** em `sites/{site}/src/config.ts`. Se 404, abortar.
 
@@ -47,7 +47,7 @@ Detecção:
 - **Detecção rigorosa de stub vazio.** Só processa stubs 100% vazios (marker no body + ausência de TODOS os 6 campos editoriais no frontmatter). Stub parcial NÃO entra no batch — protege trabalho manual em andamento.
 - **Pre-flight bíblias é obrigatório.** Skill aborta antes do paralelo se alguma bíblia faltar `pontosFortes` ou `angulosConversao` — senão sub-agent vai produzir página fraca em silêncio.
 - **Turno vivo (canon Marcelo 2026-08-15).** O lote só anda enquanto o turno está vivo. (1) Sub-agents SEMPRE com `run_in_background: false`, N chamadas `Agent(...)` no MESMO bloco (bloqueiam até voltar). (2) **O plano e a primeira leva de `Agent(...)` vão na MESMA mensagem** — imprimir o plano e parar foi o que travou o lote de 30/07 04:27 (o plano não pergunta nada, mas ser a última coisa da mensagem encerra o turno). (3) Heartbeat: `ScheduleWakeup(1800, prompt="/pagina-produto-criar-em-massa {os MESMOS args} RETOMAR=yes")` como passo 0 — **exceto com `ANINHADA=yes`** (ver Parse de input: o despertar pendente é o da skill-mãe); ao acordar, re-arme, re-rode o pré-flight (ele é idempotente: só stubs ainda vazios entram) e dispare só o que falta; `ScheduleWakeup(stop:true)` antes do relatório final e no aborto do pré-flight; circuit breaker: 3 despertares sem página nova → `stop` + relatório. (4) Pré-flight sem stub vazio = fim legítimo com relatório de 3 linhas, **não** lista de opções esperando resposta (30/07 05:01). (5) Sub-agent que morreu → refaz inline no mesmo turno. **Quando não vale (01/11/2026; notas de 27/10, 28/10 e 29/10):** em sessão na nuvem (`CLAUDE_CODE_REMOTE=true`, regra 5 do CLAUDE.md) e quando o pedido diz que ninguém acompanha, não arme o heartbeat; e quando a ferramenta Agent da sessão não tem primeiro plano (os sub-agents voltam assíncronos mesmo com `run_in_background: false`), espere pelas notificações ou pelos arquivos de saída de cada sub-agent, sem polling em loop curto. Não é desvio: não registre nota por isso.
-- **Plano automático (SEM confirmação S/N).** Mostra lista de stubs encontrados + o que pula + tempo estimado, e **dispara direto** — não pergunta, não espera "S/N". A barreira de segurança é o pré-flight (aborta em site inexistente, zero stubs vazios, ou bíblia incompleta), não um beat humano. Decisão do Marcelo 2026-07-24: o pré-flight já protege qualidade; a confirmação era só atrito. O plano continua sendo IMPRESSO (transparência), mas é notificação, não pergunta.
+- **Plano automático (SEM confirmação S/N).** Mostra lista de stubs encontrados + o que pula + a quantidade de páginas e de levas, e **dispara direto** — não pergunta, não espera "S/N". A barreira de segurança é o pré-flight (aborta em site inexistente, zero stubs vazios, ou bíblia incompleta), não um beat humano. Decisão do Marcelo 2026-07-24: o pré-flight já protege qualidade; a confirmação era só atrito. O plano continua sendo IMPRESSO (transparência), mas é notificação, não pergunta.
 - **Limite de paralelismo: 10 sub-agents simultâneos.** Acima disso, batch é dividido em levas (10 + 10 + ...). Throttling do harness pode degradar acima de 10.
 - **Erro em 1 não quebra batch.** Sub-agent que falha retorna `{ok: false, error: ...}`. Skill mãe agrega e reporta no fim. Outros sub-agents continuam.
 - **Português brasileiro editorial.** Tom analítico.
@@ -170,7 +170,7 @@ Detecção:
    humano do outro lado reenvia o comando achando que nada rodou (nota de 25/08). Os
    passos 10 e 12c valem para o **canônico**, não para um remote chamado `origin`.
 
-   **Ainda zero? Crie o stub em vez de abortar** quando a bíblia está pronta: sem stub e sem bíblia aborta; sem stub com bíblia aprovada cria (como a clone faz no passo 5).
+   **Ainda zero? Com pedido explícito do Marcelo para página nova (aviso do topo), crie o stub em vez de abortar** quando a bíblia está pronta: sem stub e sem bíblia aborta; sem stub com bíblia aprovada cria. Sem esse pedido, aborte e liste os ASINs sem página.
 
    **Só vale no modo B (você recebeu os ASINs).** Criar stub exige saber QUAIS
    produtos, e no **modo A** (site sozinho) você não tem essa lista: zero candidatos
@@ -255,7 +255,7 @@ Detecção:
    {{Se flag --audit ativa}}: + audit pós-batch via `pagina-produto-auditar`.
    {{Se flag --audit ausente}}: sem audit automático.
 
-   Tempo estimado: ~3-5 min (paralelo até 10 simultâneos).
+   Tamanho: {N} páginas em {L} levas (paralelo até 10 simultâneos).
    ```
 
    **NÃO pergunte `S/N`.** Os aborts do pré-flight são a única barreira; se o pré-flight passou, dispara. (Se o input do user for genuinamente ambíguo — ex. um slug/ASIN que não casa com nenhum stub — isso já é abort do passo 2/3, não motivo pra confirmação.)
@@ -600,7 +600,7 @@ Detecção:
 
     Sem `--audit`, pula este passo inteiro. User pode rodar
     `pagina-produto-auditar` separado quando quiser (1 produto por vez
-    via skill individual, ou paralelo manual via múltiplas invocações).
+    via skill individual, ou vários de uma vez via `pagina-produto-auditar-em-massa`).
 
 13. **Report final no chat** (template muda conforme `--audit` ativa ou não):
 
@@ -624,7 +624,7 @@ Detecção:
     🔄 VPS sincronizado: {OK | bloqueado}
 
     💡 Pra auditar as páginas criadas, rode `pagina-produto-auditar`
-       em cada uma ou re-rode esta skill com --audit.
+       em cada uma ou a `pagina-produto-auditar-em-massa` com os slugs criados.
     ```
 
     **Com `--audit`** (após auditar todas as criadas):
@@ -775,7 +775,7 @@ Produto tirado do lote depois de o esboço existir (indisponível na Amazon, bí
 |---|---|---|
 | Invocação | 1× por produto | 1× por site (todos os stubs vazios) |
 | **Qualidade por página** | **Alta** | **IDÊNTICA** (cada sub-agent é conversa fresh do Opus) |
-| Tempo total (10 produtos) | ~30-50 min sequencial | ~3-5 min paralelo |
+| Execuções (10 produtos) | 10, uma depois da outra | 1 leva de 10 em paralelo |
 | Anti-duplicate cross-páginas | Não (skill individual também não faz) | Não (paridade) |
 | Commits no git | N commits | 1 commit lote |
 | Audit pós-criação | Manual via `pagina-produto-auditar`, read-only | Opt-in via `--audit`, e **conserta o fato que passa no teste da frase nova** (warn segue report-only) |
@@ -788,7 +788,7 @@ Produto tirado do lote depois de o esboço existir (indisponível na Amazon, bí
 Sub-agent NÃO deve invocar `Skill(skill="pagina-produto-criar", ...)` porque a skill individual faz commit+push (passos 12-13) que conflitariam com 10 sub-agents simultâneos. **Sub-agent executa o fluxo INLINE** (passos 1-11 da individual, sem git).
 
 ### 2. Pular pre-flight de bíblias
-Tentação: começar batch direto, deixar sub-agent abortar individualmente. Errado — desperdiça ~$0.50 + 3 min pra descobrir que metade falhou por bíblia incompleta. **Pre-flight é obrigatório, antes de qualquer paralelismo.**
+Tentação: começar batch direto, deixar sub-agent abortar individualmente. Errado — desperdiça uma leva inteira de sub-agents pra descobrir que metade falhou por bíblia incompleta. **Pre-flight é obrigatório, antes de qualquer paralelismo.**
 
 ### 3. Sobrescrever stub parcial sem perguntar
 Stub com `subtitle` preenchido mas resto vazio é trabalho manual em andamento. Batch NÃO toca. User pode terminar via skill individual.

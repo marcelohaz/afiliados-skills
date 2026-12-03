@@ -119,7 +119,7 @@ O `.mdx` da página já deve existir como **stub** com frontmatter mínimo (asin
 
    O painel da VPS commita o que o usuário cria na UI, mas nem sempre empurra na hora, então o Mac pode estar atrás. Sem este pull a skill lê estado velho e aborta com falso "X não existe localmente".
 
-2. **Read .mdx atual**: `Read sites/{site}/src/content/products/{slug}.mdx`. Se 404, abortar com mensagem do pré-requisito.
+2. **Read .mdx atual**: `Read sites/{site}/src/content/products/{slug}.mdx`. Se 404, abortar com mensagem do pré-requisito. Se o frontmatter tem `contentLocked: true` (página travada), PARE e avise: página travada não se reescreve (destrava-se no editor da página, no painel).
 
 3. **Parsear frontmatter**: extrair `asin`, `name`, `image`, `imageAlt`, `category`, `categorySlug`. Validar que `asin` está no formato `[A-Z0-9]{10}`.
 
@@ -155,7 +155,7 @@ O `.mdx` da página já deve existir como **stub** com frontmatter mínimo (asin
    - Tag correta nos links (ou ausente se config vazia)
    - Voz analítica (zero menção a compradores/reviews/avaliações)
 
-10. **Backup**: copiar `.mdx` atual pra `docs/painel/.painel-backups/{YYYY-MM-DD}/product-{site}-{slug}-{HHMMSS}.mdx`. **Pattern idêntico ao painel** (ver `server.ts:5008`) — sem isso, backups da skill não aparecem no card "Histórico de versões" do editor-produto (que filtra por `product-{site}-{slug}-*`).
+10. **Backup**: copiar `.mdx` atual pra `docs/painel/.painel-backups/{YYYY-MM-DD}/product-{site}-{slug}-{HHMMSS}.mdx`. **Pattern idêntico ao painel** (ver `handleProductSave` no `server.ts`) — sem isso, backups da skill não aparecem no card "Histórico de versões" do editor-produto (que filtra por `product-{site}-{slug}-*`).
 
     ```bash
     # raiz do repo — o cwd do Bash reseta pra ~/Documents/Claude em sessão continuada; sem isto o mkdir cria a árvore LÁ (medido 03/09/26)

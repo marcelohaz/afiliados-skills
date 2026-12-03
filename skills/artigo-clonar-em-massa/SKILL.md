@@ -5,7 +5,7 @@ description: Clona um artigo comparativo de um site irmão para outro da rede, r
 
 ## Parse de input
 
-Args canônico: `targetSite SOURCE=sourceSite/sourceSlug [TITLE="..."] [HOME=yes|no] [MODE=biblia-only|hybrid]`
+Args canônico: `targetSite SOURCE=sourceSite/sourceSlug [TITLE="..."] [HOME=yes|no] [MODE=biblia-only]`
 
 Exemplo real:
 ```
@@ -24,7 +24,7 @@ melhorpretreino SOURCE=melhorpretreino-com/melhor-pre-treino TITLE="Os 11 melhor
 - `HOME=` (opcional, default `no`): se `yes`, configura o artigo como home do site (homeReviewSlug).
 - `FILA=yes` (opcional): a `artigo-clonar-fila` passa isso quando invoca esta skill por item. Efeito único: **NÃO armar heartbeat próprio** (o da fila já cobre; há um só despertar pendente por sessão e o seu substituiria o dela). Ver "## Turno vivo".
 - `RETOMAR=yes` (opcional): esta invocação nasceu de um despertar do heartbeat. Efeito: pular o `clone-log init` (o log existe), ler o clone-log e retomar da primeira etapa não marcada. Ver "## Turno vivo".
-- `MODE=` (opcional, default `biblia-only`): `biblia-only` (texto 100% da bíblia, zero leakage do fonte) ou `hybrid` (top-3 da bíblia, 4+ pode considerar o fonte). **Default e recomendado: biblia-only.**
+- `MODE=` (opcional, default `biblia-only`): `biblia-only` (texto 100% da bíblia, zero leakage do fonte) ou `hybrid` (não usar: nenhuma etapa desta skill trata esse modo). **Default e único em uso: biblia-only.**
 
 Slug do artigo destino: a que a Etapa 0a decidir (a do fonte, salvo slug histórica do destino achada pelo `audit-slugs.ts`).
 
@@ -74,7 +74,7 @@ Edição roda onde os arquivos do projeto estão acessíveis. Se a sessão é VP
 - **Sessão na nuvem (`CLAUDE_CODE_REMOTE=true`): não arme heartbeat nem chame `ScheduleWakeup`** — lá o turno não depende disso (regra do CLAUDE.md, que vale acima desta skill).
 - **Passo 0 da Etapa 0** (antes do `clone-log init`): `ScheduleWakeup(1800, prompt="/artigo-clonar-em-massa {os MESMOS args desta invocação} RETOMAR=yes")`. 1800s, não 3600: com retomada por etapa o despertar espúrio é barato e o tempo morto máximo cai pela metade.
 - **⚠️ SE `FILA=yes`: NÃO arme.** Há **um único** despertar pendente por sessão e cada `ScheduleWakeup` substitui o anterior (medido na fila, 2026-07-30). Se você armar com o comando de 1 artigo, o prompt da fila some e ela não volta. A fila re-arma antes de cada item e cobre este.
-- **Ao acordar (`RETOMAR=yes`)**: (1) re-arme o heartbeat como PRIMEIRO ATO; (2) resolva a slug da run pelo log, como diz a Etapa 0a (os args trazem a slug do FONTE, e a run pode ter adotado a histórica do destino), e então `git log -- sites/{target}/src/content/reviews/{slug}.mdx` + `bun scripts/clone-log.ts verify {target} {slug}`: se commitado e verify OK → `ScheduleWakeup(stop:true)` e relatório curto "já concluído"; (3) senão, leia o clone-log e retome da **primeira etapa não marcada**; reviews persistidos em `docs/biblias-v2/.audits/clone-runs/rev/{target}-{slug}/*.json` (Etapa 2.5) são reusados; se 1.1 está marcada e os arquivos não existem, refaça 1.1; se 1.2 está marcada mas o `.mdx` destino não foi montado, refaça a montagem (não confie no log sem o disco); (4) `clone-log init` NÃO roda de novo (apagaria o progresso).
+- **Ao acordar (`RETOMAR=yes`)**: (1) re-arme o heartbeat como PRIMEIRO ATO; (2) resolva a slug da run pelo log, como diz a Etapa 0a (os args trazem a slug do FONTE, e a run pode ter adotado a histórica do destino), e então `git log -- sites/{target}/src/content/reviews/{slug}.mdx` + `bun scripts/clone-log.ts verify {target} {slug}`: se commitado e verify OK → `ScheduleWakeup(stop:true)` e relatório curto "já concluído"; (3) senão, leia o clone-log e retome da **primeira etapa não marcada**; reviews persistidos em `docs/biblias-v2/.audits/clone-runs/rev/{target}-{slug}/*.json` (passo 2.5 da Etapa 1) são reusados; se 1.1 está marcada e os arquivos não existem, refaça 1.1; se 1.2 está marcada mas o `.mdx` destino não foi montado, refaça a montagem (não confie no log sem o disco); (4) `clone-log init` NÃO roda de novo (apagaria o progresso).
 - **Circuit breaker** (igual à fila): guarde em `<scratchpad>/clone-{target}-{slug}-heartbeat.json` `{etapasMarcadas, streakSemProgresso}`; despertar sem etapa nova = streak++; **streak ≥ 3 (~1h30 parado) → `ScheduleWakeup(stop:true)`** + relatório dizendo em que etapa travou e o erro visto. Não tente para sempre.
 - **Stop obrigatório (SÓ quando foi você que armou, ou seja, standalone)**: `ScheduleWakeup(stop:true)` **antes** do Relatório final (Etapa 6 concluída) e no aborto do pré-flight. Sem isso o despertar dispara depois do fim e reagenda à toa. Se o usuário mandar parar/pausar: `stop:true` na hora. **⚠️ Com `FILA=yes` esta skill NÃO chama `ScheduleWakeup` NUNCA — nem para armar, nem para parar.** O despertar pendente é o da fila; um `stop:true` seu aqui mataria a fila em silêncio no próximo fim de turno (é a fila que para o dela na F2).
 
@@ -137,7 +137,9 @@ Edição roda onde os arquivos do projeto estão acessíveis. Se a sessão é VP
 
    ```bash
    python3 - {source} {slug-do-fonte} <<'EOF'
-   import re, sys, yaml
+   import re, sys
+   sys.path.insert(0, 'scripts/lib')
+   import yaml_bun as yaml  # o pyyaml não vem em todo python3
    s, l = sys.argv[1:3]
    t = open(f'sites/{s}/src/content/reviews/{l}.mdx').read()
    fm = yaml.safe_load(re.match(r'^---\n(.*?)\n---', t, re.S).group(1)) or {}
@@ -169,7 +171,7 @@ Edição roda onde os arquivos do projeto estão acessíveis. Se a sessão é VP
 ### Etapa 1 — Reviews (gerar + auditar + auto-fix)
 1. **1.0 Lineup + shuffle**: ordem = top-3 do fonte FIXOS + posições 4+ embaralhadas com shuffle determinístico (seed = hash do target+source+slug; FNV-1a + xorshift32, igual `scripts/faq-shuffle.ts`, a implementação canônica que a 6.3.5 usa). Badge **e `rating`** viajam COM o produto (mapeados por ASIN). Top-3 fixo garante "Melhor Escolha" na posição 1.
    - **GATE DE BADGE — TODO produto leva etiqueta (HARD GATE):** a convenção da rede é que **cada produto do comparativo tem badge** (ex.: melhor-impressora-hp e melhor-impressora-tanque-de-tinta = 7 produtos / 7 badges). Como o badge viaja por ASIN, **buraco no fonte vira buraco no destino** (causa-raiz 2026-06-14: o fonte sublimática tinha badge só nos 2 primeiros → o clone propagou L3250/L1250 SEM etiqueta nos 2 sites). Regra: os 2 primeiros mantêm os de ranking ("Melhor Escolha"/"Boa Alternativa"); **toda posição sem badge recebe um badge DESCRITIVO curto** derivado do ângulo/categoria do produto (ex.: "Multifuncional Adaptável", "Mais Barata", "Laser Monocromática", "Fotográfica", "Frente e Verso Automático", "Boa e Barata"). Badge é **texto livre**: renderiza com a cor padrão (`#1a56db`) via fallback de `getBadgeLabel`/`getBadgeColor`, **sem precisar registrar no `packages/ui/src/utils/amazon.ts`** (registro só pra cor custom, ex.: cinza de "Fora de Linha"). **AUTO-CHECK pós-lineup (OBRIGATÓRIO):** `nº de produtos com badge == nº de produtos`. Se faltar qualquer um, atribuir antes de seguir. Esse mesmo invariante é re-conferido na Etapa 4 (`artigo-auditar` critério `badge-ausente`).
-2. **1.1 Geração**: N sub-agents Opus paralelos (levas de até 10), **todos no MESMO bloco de chamadas `Agent(...)`, com `run_in_background: false`** — o turno fica bloqueado até a leva voltar e a 1.2 começa no mesmo turno (Regra 1 do "Turno vivo"). Cada um gera os campos do review-no-artigo (subtitle, shortDescription, pros, cons, specs, fullReview de 4 parágrafos) — **biblia-only** (vê SÓ a bíblia do produto — não lê a página individual nem irmãos; ver canon 2026-08-13 na Etapa 1.3). NUNCA vê o texto do fonte (`biblia-only`).
+2. **1.1 Geração**: N sub-agents Opus paralelos (levas de até 10), **todos no MESMO bloco de chamadas `Agent(...)`, com `run_in_background: false`** — o turno fica bloqueado até a leva voltar e a 1.2 começa no mesmo turno (Regra 1 do "Turno vivo"). Cada um gera os campos do review-no-artigo (subtitle, shortDescription, pros, cons, specs, fullReview de 4 parágrafos) — **biblia-only** (vê SÓ a bíblia do produto — não lê a página individual nem irmãos; ver canon 2026-08-13 no item 4 desta etapa). NUNCA vê o texto do fonte (`biblia-only`).
    - **⚠️ RÉGUA = FONTE ÚNICA, NÃO RESUMO (régua v1.54.0).** O prompt de cada sub-agent **manda LER `.claude/skills/artigo-review-criar/SKILL.md` INTEIRA + `docs/painel/_data/chavoes-por-nicho.json` (bloco do nicho + `_genericos`) e APLICAR a régua dela na geração** — NÃO um resumo destilado inline. Sub-agent do Agent tool não consegue invocar a Skill tool (skills rodam no loop principal, e aqui são N agents PARALELOS), por isso ele LÊ o arquivo canônico em vez de invocar. Isso elimina o DRIFT nos campos cuja régua de CRIAÇÃO vive na review-criar: "Para quem é" (variar abertura + cap "ocupa o papel ≤2", v1.19.0), shortDescription benefício-first (cap ≤250), voz-comprador (lista AMPLA categoria D), jargão dev (SKU/ASIN/datasheet), concordância PT-BR e capitalização, hard caps — passam a vir SEMPRE da skill viva, sem o resumo da clone ficar pra trás quando a `artigo-review-criar` evolui. **Subtitle**: a criação segue a review-criar (subtitle = ângulo, derivado do badge no modo biblia-only — v1.34.0); a normalização **híbrido fluindo / keyword-first cross-produto (crit.22) NÃO é da review-criar, é da Etapa 1.4** (`artigo-reviews-auditar`), que tem visão do conjunto. A clone só acrescenta os **deltas dela** (ver "Prompt do sub-agent de review" abaixo): biblia-only, superlativo-só-posição-1, retornar JSON.
    - Os 4 parágrafos do fullReview usam os rótulos canônicos LITERAIS (`Para quem é:` / `Por que gostamos:` / `Pontos de atenção:` / `Resumo:`), NUNCA parafraseados — o audit (regra `review`) exige os literais (canon Marcelo 2026-06-14).
 2.5. **PERSISTIR os reviews em disco ANTES de seguir (obrigatório).** Os 6 campos que os N sub-agents retornaram vivem só no contexto do orquestrador e **evaporam se o turno morrer**. Grave em `docs/biblias-v2/.audits/clone-runs/rev/{target}-{slug}/{ASIN}.json` — **um arquivo por ASIN, no repo (dir gitignored), NÃO no scratchpad** (canon 2026-08-15: o scratchpad é por sessão; a retomada numa sessão nova não achava `rev-*` e refazia os 10 sub-agents) — **antes** do gate 1.2. Cada worker pode gravar o próprio arquivo (nome = ASIN, nunca um arquivo compartilhado) (**nunca** um arquivo compartilhado entre agentes paralelos — ver o aviso no fim do "Prompt do sub-agent"). Se estiver retomando um item interrompido e esse arquivo existir, **reuse-o em vez de re-disparar os sub-agents**. ⚠️ E só marque `clone-log check {t} {slug} 1.1` **depois** que o arquivo estiver gravado — marcar antes faz o log mentir, e a retomada pula pra 1.2 sem ter os dados. Sem esta etapa, uma queda no meio do item joga fora todos os sub-agents Opus já pagos.
@@ -187,7 +189,7 @@ Edição roda onde os arquivos do projeto estão acessíveis. Se a sessão é VP
 3. **2.2 Confirmar o essencial estrutural** (NÃO re-listar a régua): (a) `guideContent` não-vazio e gravado, igual ao `guide.html`; (b) 5 H2 obrigatórios presentes; (c) **2-5 links internos hub-and-spoke** resolvendo pras páginas reais do destino (caso real: regen ZEROU os links por ler "opcional"); (d) o relatório do sub-agent traz a validação do passo 11 da skill de guia sem pendência. Os demais critérios editoriais (YMYL, voz, âncoras, FAQ literal, negrito, chavões) são da régua que o sub-agent aplicou. Algum essencial falhar → devolver ao mesmo sub-agent (SendMessage) ou chamar outro com o mesmo prompt mais o defeito a corrigir → re-valida (máx 3x). A correção nunca é feita no loop principal, que viu o fonte.
 
 ### Etapa 3 — Intro + Meta (gerar + auditar + auto-fix)
-1. **3.1 INVOCAR DE VERDADE** `artigo-intro-escrever` + `artigo-meta-escrever` **via Skill tool** (`Skill(skill="afiliados-skills:artigo-intro-escrever", ...)` e idem meta), NÃO inline, com `PIPELINE=yes` nos args (`{target}/{slug} PIPELINE=yes`).
+1. **3.1 INVOCAR DE VERDADE** `artigo-intro-escrever` + `artigo-meta-escrever` **via Skill tool** (`Skill(skill="artigo-intro-escrever", ...)` e idem meta), NÃO inline, com `PIPELINE=yes` nos args (`{target}/{slug} PIPELINE=yes`).
    - **⚠️ A intro carrega o ANTI-CLONE INTRA-SITE** (a skill lê as intros IRMÃS do mesmo site e garante zero sequências de ≥6 palavras iguais). Esse check só acontece se a skill for INVOCADA — inline o clone não vê as intros irmãs e gera abertura colada (incidente das 3 intros idênticas no melhorimpressora). A meta carrega benefício-first + divergência cross-site. Invocar de verdade herda os dois.
 2. **3.2 Confirmar que as skills rodaram** (NÃO re-listar a régua): só o ESSENCIAL ESTRUTURAL — intro gravada (2-3 parágrafos, §1 com keyword bold + §final com keywordPlural bold `. ✅`, exatos 2 bolds, sem heading/travessão/marca) e meta gravada (120-160 chars, single-line). Anti-clone intra-site da intro e benefício-first da meta são da skill invocada. Inlinou em vez de invocar → RE-INVOQUE. Falha → re-rodar a skill ou auto-fix → re-valida.
 
@@ -225,7 +227,7 @@ Edição roda onde os arquivos do projeto estão acessíveis. Se a sessão é VP
    - `sites/{target}/src/config.ts`: adiciona/ajusta `homeReviewSlug: '{slug}'`.
    - `sites/{target}/src/pages/index.astro`: troca `IndexPage` → `HomeAsReviewPage`.
    - (`[slug].astro` do template1 já filtra o home-slug via siteConfig.homeReviewSlug — confirmar.)
-   - Registra `melhorpretreino`/target em `TEMPLATE_KNOWN_DIVERGENCES` (index.astro) no server.ts + scripts/template-diff.ts se o site virar homeReviewSlug e ainda não estiver lá (senão o chip "Template" acusa falso drift).
+   - Não precisa registrar a divergência do `index.astro`: site que vira homeReviewSlug é reconhecido sozinho pelo chip "Template" e pelo `scripts/template-diff.ts` (regra em `docs/painel/_lib/template-divergences.ts`).
 3. **6.3 Build** (`pnpm --filter {target} build`): gate Zod/YAML. Falha → conserta (YAML do .mdx) → rebuild.
 3.5. **6.3.5 FAQ-shuffle anti-footprint (OBRIGATÓRIO se há irmão na keyword)**: se o artigo clonado tem irmão(s) na MESMA keyword em outro(s) site(s) da rede (quase sempre o caso num clone, já que a fonte é um irmão), rodar `bun scripts/faq-shuffle.ts {target}/{slug} --apply` ANTES do commit. Determinístico/idempotente (função pura por seed), só reordena a FAQ, não muda redação. Rode sem perguntar: é determinístico e faz parte do fechamento. Rebuildar após o shuffle. Ver [[feedback_aplicar_fix_deterministico_seguro_sem_pedir]].
 3.6. **6.3.6 GATE MECÂNICO ANTES DO COMMIT (obrigatório):**
@@ -290,7 +292,7 @@ DELTAS DO CLONE (adições à régua da skill):
   na raiz do scratchpad: os workers da leva rodam ao mesmo tempo e dividem essa pasta.
 - biblia-only: a ÚNICA fonte factual é a bíblia. NUNCA citar nem ver o artigo fonte. NÃO leia
   a página individual do produto nem outros artigos do site — anti-dup de prosa foi cortado por
-  medição (canon 2026-08-13, ver Etapa 1.3); sobreposição residual com irmãos é aceita.
+  medição (canon 2026-08-13, ver item 4 da Etapa 1); sobreposição residual com irmãos é aceita.
 - subtitle: NÃO inventar ângulo novo; segue a régua de subtitle da skill (a normalização
   keyword-first cross-produto fica pra Etapa 1.4). O ângulo editorial do review é o BADGE.
 - superlativo geral = SÓ a posição 1. Se este produto NÃO for a posição 1, NUNCA escreva
@@ -430,7 +432,7 @@ bun scripts/clone-log.ts note {target} {slug} sugestao <etapa|geral> "o que na s
 5. **tar do macOS** inclui AppleDouble `._*` → quebra parsing. Usar `COPYFILE_DISABLE=1` + ignorar `._` no consumidor.
 6. **Ownership na VPS**: I/O como `melhorserum-painel` (git como root quebra). cp/edit via `sudo -u melhorserum-painel` ou `chown -R` no fim.
 7. **Pre-commit hook** bloqueia `.mdx` direto em content/reviews → commit com `--no-verify` (caminho oficial das skills).
-8. **homeReviewSlug + chip Template**: site homeReviewSlug precisa estar em `TEMPLATE_KNOWN_DIVERGENCES` (index.astro) do server.ts E do template-diff.ts, senão o chip acusa falso drift.
+8. **homeReviewSlug + chip Template**: site homeReviewSlug é reconhecido sozinho pelo chip e pelo `scripts/template-diff.ts` (regra em `docs/painel/_lib/template-divergences.ts`); não precisa registrar em lista nenhuma.
 9. **Voz-comprador residual**: geração biblia-only ainda vaza "opiniões/relatos/elogiado/quem comprou/segundo o fabricante" — o gate 1.2 + 1.4 pegam; auto-fix destila.
 
 ## Limites de segurança (a skill NUNCA faz)

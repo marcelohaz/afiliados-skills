@@ -438,14 +438,14 @@ Fix sugerido: rodar skill `artigo-guia-escrever` (allowlist enforced no output).
 Audit dos links no `guideContent`. Régua hub-and-spoke (canon v1.10.0 da skill `artigo-guia-escrever`, 2026-05-25).
 
 **Checklist**:
-- **Links Amazon (`amazon.com.br/dp/`) em FAQ/Marca/Conclusão**: tag-aware (com `?tag={tag}&linkCode=ogi&th=1&psc=1` se site live). Sem tag = warn.
+- **Links Amazon (`amazon.com.br/dp/`) em FAQ/Marca/Conclusão**: URL crua é OK (o build injeta a tag, ver `tag-affiliate`). Tag diferente da do config = warn.
 - **Preferir link interno sobre Amazon em FAQ/Conclusão** (info): se há peer page/article no site, link interno (`/{slug}/`) é preferido.
 - **Vale a pena / Como escolher + TODO H2 informacional extra** (O que é / gasta energia / receitas / como limpar): **0 link Amazon** (são EDUCATIVAS, sem CTA pra não distrair). Link Amazon `/dp/` ou `/s?k=` em qualquer uma dessas = warn "Amazon em seção educativa". Link interno (peer/produto) é OK se contextual.
 - **Marca**: links Amazon de busca por marca permitidos (`amazon.com.br/s?k=marca-X`).
 - **Sem travessão** (também coberto em guide-html-allowlist, mas reforço aqui).
 
 **Exemplo flag**:
-- ❌ Link `<a href="https://amazon.com.br/dp/X">` SEM tag em site live → warn
+- ❌ Link `<a href="https://amazon.com.br/dp/X?tag=outra-20">` com tag diferente da do config → warn
 - ℹ️ Conclusão linka `/dp/B123` mas há peer `/melhor-creatina-monohidratada/` no site → info "considere link interno hub-and-spoke"
 
 Fix sugerido: rodar skill `artigo-guia-escrever` (aplica hub-and-spoke automaticamente).
@@ -502,11 +502,11 @@ Cada artigo deve linkar peer articles DISTINTOS (outros `.mdx` de `reviews/`) se
 
 ⚠️ **Exceção legítima de `<2 peers` (canon 2026-08-10):** site que TEM peers mas **nenhum que responda a uma decisão do leitor deste artigo** (seção "Teste da decisão" da `artigo-guia-escrever`) fica abaixo do piso de propósito — a régua qualitativa ("encaminhamento útil × link protocolar") vence o piso. O script conta peer bruto e não sabe avaliar isso, então o `warn` aparece de qualquer jeito: **classifique como exceção justificada no relatório, não mande adicionar link.** Casos-origem: `compraguia/melhor-caixa-de-som-jbl`, artigo de áudio num site generalista de impressora/tablet/Kindle, e `produtosanalisados/melhor-fone-de-ouvido-para-academia`, cuja categoria tem 2 fones que já se linkam. Confirme antes de aceitar: nenhum peer, da mesma categoria ou de outra, responde a uma decisão real do leitor. Desde 27/09/2026 não há pré-condição por categoria: o bloco "Posts Interessantes" já liga os irmãos de categoria, e o 2 é alvo, não obrigação (ver "Desempate" na `artigo-guia-escrever`).
 
+Fix (quando NÃO for a exceção acima): adicionar/enxugar peer(s) no guia em spot **contextual** (FAQ/Marca/Vale a pena/Como escolher — **NÃO na Conclusão**, v1.24.0; navegação peer/home no fecho é decorativa), âncora = keyword singular do destino. Não bloqueia readyToLock (SEO interno, não defeito funcional).
+
 ### `link-sem-decisao` (level=`warn`, canon 2026-09-27)
 
 Link para outro artigo que não passa no "Teste da decisão" da `artigo-guia-escrever`: colado no fim de um parágrafo sobre outro assunto, com frase que cabe em qualquer artigo ("quem combina com outros suplementos", "quem está montando a rotina") ou com prioridade que não é verdadeira para o produto ("feche a proteína antes de somar vitaminas"). Leia o PARÁGRAFO, não só a frase. Não bloqueia readyToLock. Fix: tirar a frase do link (pela `artigo-guia-auditar`, ou pela `linkagem-auditar` quando o destino ficaria sem nenhum link de entrada). Caso-origem: produtosanalisados, 27/09/2026 (o whey recebia 16 links, 5 deles assim).
-
-Fix (quando NÃO for a exceção acima): adicionar/enxugar peer(s) no guia em spot **contextual** (FAQ/Marca/Vale a pena/Como escolher — **NÃO na Conclusão**, v1.24.0; navegação peer/home no fecho é decorativa), âncora = keyword singular do destino. Não bloqueia readyToLock (SEO interno, não defeito funcional).
 
 ### `peer-article-nao-linkado` (level=`warn`, régua v1.20.0)
 

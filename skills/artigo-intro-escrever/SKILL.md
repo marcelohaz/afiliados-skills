@@ -35,7 +35,7 @@ A intro **CONTEXTUALIZA + sinaliza o que esperar do artigo**. Não ensina crité
 <!-- comum:trava-do-site -->
 - **Site sem a edição travada (chave-mestra do `CLAUDE.md`).** Antes de gravar no site (`sites/{site}/src/content/`, ou o `config.ts` quando é ele que a skill edita), confira, com o site em que a skill vai gravar no lugar de `{site}`: `python3 -c "import json;print(json.load(open('docs/painel/sites-meta.json'))['{site}'].get('contentLocked'))"`. Saiu `True`: pare e avise que o site está com a edição travada (destrava-se no painel do site, controle "Proteção"). Não edite nem contorne. Sem esta conferência quem barra é o gancho de envio, só no fim, com o trabalho todo feito.
 <!-- /comum:trava-do-site -->
-- O `.mdx` do artigo já existe em `sites/{site}/src/content/reviews/{slug}.mdx`. Se não, abortar com orientação pra criar via painel ("✨ Criar artigo" no site detail → `make-reviews-stub`).
+- O `.mdx` do artigo já existe em `sites/{site}/src/content/reviews/{slug}.mdx`. Se não, abortar com orientação pra criar via painel ("+ Criar artigo" no site detail → `make-reviews-stub`).
 - O artigo tem **pelo menos 1 produto** no lineup (`products: []` vazio = abortar — intro sem ângulo concreto fica vaga).
 - Bíblias dos produtos do artigo estão em `docs/biblias-v2/{ASIN}.json`. Se alguma faltar, rodar `bun scripts/sync-biblias-r2.ts --apply` antes (skill avisa e aborta se faltar).
 - `affiliateTag` em `sites/{site}/src/config.ts` é conhecida (pode ser string vazia pra sites em construção — intros NÃO PRECISAM ter links Amazon, então tag vazia OK).
@@ -99,7 +99,7 @@ A intro **CONTEXTUALIZA + sinaliza o que esperar do artigo**. Não ensina crité
 5. **Read `affiliateTag`**: `sites/{site}/src/config.ts` → extrair `affiliateTag` via regex `/affiliateTag:\s*['"]([^'"]*)['"]/`. Pode ser `''` (construção, OK) ou preenchida.
 
 6. **Detectar body atual** do `.mdx`: tudo após o **segundo** `---` do arquivo (frontmatter fecha). Salvar pra usar como `old_string` no Edit tool. Pode ser:
-   - `[a escrever: agente IA preenche via Gerar introdução]` (stub recém-criado)
+   - O marcador do stub recém-criado: começa com `[a escrever`, termina com `agente IA preenche via Gerar introdução]` e tem um travessão no meio (o painel não grava dois-pontos ali; use o texto lido do arquivo)
    - Texto markdown de uma intro anterior (se já foi escrita antes e tá sendo reescrita)
    - Linhas em branco (raro)
 
@@ -199,7 +199,7 @@ Tags (encaixe a que couber, **sem dobrar o ano**: título com "em/de {ano}" NÃO
 
 **Casos especiais:** keyword de pergunta/marca ("creatina black skull", "qual a melhor creatina") mantém a forma de pergunta ("Creatina Black Skull é Boa?", "Qual a Melhor Creatina?") + tail divergente por site.
 
-**Assinatura por site:** cada site usa um padrão fixo, atribuído pra divergir dos irmãos que dividem a keyword. Mapa vivo na memória `afiliados.seo.titulos-artigo-3-padroes-anti-dup.md` (ex.: melhorimpressora=P1, escritorioecasa=P2, impressoraideal=P3; creatinasaprovadas=P1, melhorcreatina=P2, qualamelhorcreatina=P3, melhoressuplementos=P4). Site novo: pegue um padrão livre no cluster.
+**Assinatura por site:** cada site usa um padrão fixo, atribuído pra divergir dos irmãos que dividem a keyword. O padrão do site é o dos títulos já existentes nele. Site novo: pegue um padrão livre no cluster.
 
 ### Padrão canônico (P1 = default; ver pool de divergência acima)
 
@@ -247,7 +247,7 @@ Se o artigo está `contentLocked: true`, **NÃO mexe no título** (título é H1
 ### Exemplo antes/depois (melhor-impressora-epson, 9 produtos)
 
 - ❌ `title: "Melhor impressora epson"` (minúsculo, sem contagem, sem ano)
-- ✅ `title: "Melhor Impressora Epson: as 9 melhores em 2026"`
+- ✅ `title: "Melhor Impressora Epson: as 9 melhores (Atualizado 2026)"`
 
 ## Régua editorial — ESTRUTURA OBRIGATÓRIA
 
@@ -559,7 +559,7 @@ Exemplo é régua de forma. Se a intro compartilha qualquer frase de 6 ou mais p
 
 ## Quando NÃO usar essa skill
 
-- **Artigo travado** (`contentLocked: true`): o painel rejeita save em /article endpoints (HTTP 423). Skill em si grava direto via Edit tool (não passa pelo painel) — funciona, mas editorialmente: se o artigo tá travado, há razão (SEO estável). Pergunta antes de prosseguir.
+- **Artigo travado** (`contentLocked: true` no frontmatter, lido no passo 3): pare e avise. Só siga com o sim explícito do usuário, destravando antes de editar (botão Destravar do painel ou `contentLocked: false`), como manda o CLAUDE.md.
 - **Artigo sem produtos** (`products: []` vazio): intro sem ângulo concreto fica vaga. Abortar e orientar adicionar produtos primeiro.
 - **Falta de bíblia** dos produtos: rodar `bun scripts/sync-biblias-r2.ts --apply` primeiro. Sem as bíblias, a intro fica genérica demais (não consegue inferir categoria/perfis).
 

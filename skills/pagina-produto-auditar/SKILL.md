@@ -34,6 +34,7 @@ Você é o auditor da página individual de produto. O usuário passa `site/slug
 
 - **Não edite julgamento no `.mdx`.** Seu output é um relatório em `.audits/products/`; o humano decide o que muda texto/sentido/fato.
   ⚠️ **Duas exceções:** (1) o **mecânico** (travessão, `;`, concordância PT-BR, capitalização/duplicação, `AFFILIATE_TAG_AQUI`) **aplica direto** com backup + Edit + commit, marcado ✅ CORRIGIDO — régua comum das auditoras (`docs/PADROES.md`, canon 2026-08-15); (2) rodando como **sub-agent de uma skill em-massa** (`EM_MASSA=yes` no prompt — hoje `pagina-produto-criar-em-massa --audit` e `pagina-produto-auditar-em-massa`), a skill-mãe pode autorizar o conserto de **fato** que passa no **TESTE DA FRASE NOVA** abaixo. Fora disso, e sempre para `warn` de julgamento, esta skill é read-only.
+- **Site ou página com a edição travada: só o relatório.** Antes de aplicar o conserto mecânico, confira as duas travas. A do site: `python3 -c "import json;print(json.load(open('docs/painel/sites-meta.json'))['{site}'].get('contentLocked'))"`. A da página: `contentLocked: true` no cabeçalho (frontmatter) do `.mdx`. Com qualquer uma das duas, não edite o `.mdx` nem contorne: a auditoria roda inteira, o relatório sai e o achado mecânico fica listado como não aplicado, com o motivo (destrava-se no painel).
 - **Nunca invente findings.** Se não encontrou problema numa categoria, diga "nenhum". Audit vazio é melhor que audit inventado.
 - **Toda afirmação precisa de evidência.** Cite trecho literal do `.mdx` (blockquote < 15 palavras) ou da bíblia.
 - **Respeite as diretrizes** do site e da bíblia.
@@ -97,11 +98,15 @@ Você é o auditor da página individual de produto. O usuário passa `site/slug
    - `docs/biblias-v2/.audits/products/{site}-{slug}-last.md` (path fixo, painel pode ler)
    - Crie o diretório `docs/biblias-v2/.audits/products/` se não existir.
 
-9. **Commit + push + dispatch VPS pull** (auditorias são tracked no git, igual `.audits/` de bíblia; só commitar o `-last.md` — o timestampado é gitignored):
+9. **Commit + push + dispatch VPS pull** (auditorias são tracked no git, igual `.audits/` de bíblia; dos relatórios, só o `-last.md` vai para o git — o timestampado é gitignored):
    ```bash
    git add docs/biblias-v2/.audits/products/{site}-{slug}-last.md
    git commit --only -m "audit({site}): página individual {slug}" \
      -- docs/biblias-v2/.audits/products/{site}-{slug}-last.md
+   # só quando houve conserto mecânico (✅ CORRIGIDO): o .mdx corrigido vai num commit próprio
+   git add sites/{site}/src/content/products/{slug}.mdx
+   git commit --only -m "fix({site}): auditoria corrige o mecânico de {slug}" \
+     -- sites/{site}/src/content/products/{slug}.mdx
    git push origin main
    bash scripts/painel-vps-pull.sh
    ```
@@ -461,8 +466,9 @@ ser duplicado** (canibaliza ranqueamento por conteúdo duplicado).
 O tool auto-descobre irmãos pelo ASIN e separa PROSA de SPEC. Flag quando, contra
 algum irmão, houver colisão de **PROSA**:
 - `prosa_exatas > 0` (frase autoral de ≥6 palavras idêntica), OU
-- `prosa_near_0.8 > 0` (frase autoral com jaccard ≥ 0.8), OU
-- `overlap_prosa_8gram_pct` alto (ex: > 25%).
+- `prosa_near_0.8 > 0` (frase autoral com jaccard ≥ 0.8).
+
+`overlap_prosa_8gram_pct` e os campos `prosa_ficha_*` (frase de prosa com 3 ou mais medidas, que é ficha recitada) são só informação: não acionam.
 
 **`duplicata_acionavel` do tool já reflete isso** (só prosa). **Colisão de spec
 NÃO conta** — `specs_identicas`/`specs_identicas_lista` (dpi, ppm, rendimento) é

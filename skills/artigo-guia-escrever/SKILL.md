@@ -39,7 +39,7 @@ Sua função é gerar **HTML educativo** que ajuda o leitor a entender CRITÉRIO
 <!-- comum:trava-do-site -->
 - **Site sem a edição travada (chave-mestra do `CLAUDE.md`).** Antes de gravar no site (`sites/{site}/src/content/`, ou o `config.ts` quando é ele que a skill edita), confira, com o site em que a skill vai gravar no lugar de `{site}`: `python3 -c "import json;print(json.load(open('docs/painel/sites-meta.json'))['{site}'].get('contentLocked'))"`. Saiu `True`: pare e avise que o site está com a edição travada (destrava-se no painel do site, controle "Proteção"). Não edite nem contorne. Sem esta conferência quem barra é o gancho de envio, só no fim, com o trabalho todo feito.
 <!-- /comum:trava-do-site -->
-- O `.mdx` do artigo já existe em `sites/{site}/src/content/reviews/{slug}.mdx`. Se não, abortar com orientação pra criar via painel ("✨ Criar artigo" no site detail → `make-reviews-stub`).
+- O `.mdx` do artigo já existe em `sites/{site}/src/content/reviews/{slug}.mdx`. Se não, abortar com orientação pra criar via painel ("+ Criar artigo" no site detail → `make-reviews-stub`).
 - O artigo tem **pelo menos 1 produto** no lineup (`products: []` vazio = abortar — guide sem categoria concreta fica vago).
 - Bíblias dos produtos do artigo estão em `docs/biblias-v2/{ASIN}.json`. Se alguma faltar, rodar `bun scripts/sync-biblias-r2.ts --apply` antes (skill avisa e aborta se faltar).
 - `affiliateTag` em `sites/{site}/src/config.ts`: vazia (site em construção) ou preenchida. Link `/dp/` vai sempre cru (`https://www.amazon.com.br/dp/{ASIN}`): o build injeta a tag do config no `guideContent`, e link com `?tag=` escrito à mão fica congelado se a tag mudar. Link de busca de marca (`/s?k=`) não recebe a injeção e leva `&tag={affiliateTag}` quando a tag está preenchida.
@@ -64,7 +64,7 @@ Sua função é gerar **HTML educativo** que ajuda o leitor a entender CRITÉRIO
 ## Fluxo
 
 0.5. **Carregar chavões do nicho** (régua v1.18.0):
-   - Identifique `niche` em `docs/painel/sites-meta.json` (ex: Pré Treino, Creatinas, Tablets)
+   - O bloco do nicho é o que tem o slug do site em `_sites_aplicaveis` (não escolha o bloco pelo `niche` do `docs/painel/sites-meta.json`)
    - Read `docs/painel/_data/chavoes-por-nicho.json` — use `_genericos` + bloco do nicho
    - `termos_banidos_absoluto` e tetos **0**: regra DURA. `ingles_max`, `medico_tecnico_max`, `industrial_max`, `indicacao_medica_max`: referência, não limite (não troque a palavra certa pra baixar contagem)
    - Banidos absolutos: `_genericos.termos_banidos_absoluto` do JSON.
@@ -130,7 +130,7 @@ Sua função é gerar **HTML educativo** que ajuda o leitor a entender CRITÉRIO
 
    ### Slugify do keyword
    ```js
-   // Espelha agent-validators.ts:128
+   // Espelha slugifyKeyword de docs/painel/editor-artigo.js
    function slugifyKeyword(s) {
      return s
        .normalize('NFD').replace(/[\u0300-\u036F]/g, '') // remove acentos
@@ -186,7 +186,7 @@ Sua função é gerar **HTML educativo** que ajuda o leitor a entender CRITÉRIO
     - Citação de produto específico só em FAQ/Marca/Conclusão (+ âncoras de preço em "Vale a pena" P2)
     - Sem citação a "compradores"/"reviews"/"avaliações" como entidade
 
-12. **Backup** ANTES de sobrescrever (paridade exata com pattern do painel, server.ts:4994):
+12. **Backup** ANTES de sobrescrever (paridade exata com pattern do painel, server.ts:4151-4163):
     ```bash
     # raiz do repo — o cwd do Bash reseta pra ~/Documents/Claude em sessão continuada; sem isto o mkdir cria a árvore LÁ (medido 03/09/26)
     cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" && test -f docs/painel/sites-meta.json || { echo "⛔ cwd errado ($(pwd)): rode a partir da raiz do ProjetoAfiliados"; exit 1; }
@@ -198,7 +198,7 @@ Sua função é gerar **HTML educativo** que ajuda o leitor a entender CRITÉRIO
     # que o painel produz em /guide-save, então restore via UI funciona igual.
     bun -e "import { readGuideContent } from '$PROJ/docs/painel/_lib/article-guide.ts'; const r = readGuideContent('$PROJ/sites/$SITE/src/content/reviews/$SLUG.mdx'); if (r.exists && r.content.length > 0) { Bun.write('$PROJ/docs/painel/.painel-backups/$DAY/guide-$SITE-$SLUG-$TIME.html', r.content); }"
     ```
-    **Pattern do nome obrigatório**: `guide-{site}-{slug}-{HHMMSS}.html`. Sem isso, o card "Histórico de versões" no editor-artigo não reconhece o backup (regex em `backups.ts:99`).
+    **Pattern do nome obrigatório**: `guide-{site}-{slug}-{HHMMSS}.html`. Sem isso, o card "Histórico de versões" no editor-artigo não reconhece o backup (regex em `parseBackupName`, `docs/painel/_lib/handlers/backups.ts`).
     
     Se `guideContent` atual está vazio ou ausente, **NÃO criar backup vazio** — o `if (r.exists && r.content.length > 0)` no script já cuida disso (não escreve nada se vazio).
 
@@ -232,18 +232,18 @@ Sua função é gerar **HTML educativo** que ajuda o leitor a entender CRITÉRIO
 
 14. **Git add + commit + push**:
     ```bash
-    # .mdx do artigo SEMPRE entra. Análise .md entra SE foi criada/atualizada.
+    # .mdx do artigo SEMPRE entra. A análise .md e a pasta do texto cru (10c) entram quando existem,
+    # novas ou mudadas. No --only vai só caminho que o git conhece: caminho desconhecido recusa o commit inteiro.
     git add sites/{site}/src/content/reviews/{slug}.mdx
-    if [ -f docs/painel/_data/competitor-analyses/{keyword-slug}.md ] && \
-       git diff --quiet HEAD -- docs/painel/_data/competitor-analyses/{keyword-slug}.md; then
-      :  # análise não mudou, não precisa commitar
-    else
-      git add docs/painel/_data/competitor-analyses/{keyword-slug}.md 2>/dev/null || true
-    fi
+    CAMINHOS=(sites/{site}/src/content/reviews/{slug}.mdx)
+    for P in docs/painel/_data/competitor-analyses/{keyword-slug}.md docs/painel/_data/competitor-sources/{keyword-slug}; do
+      [ -e "$P" ] || continue
+      git add -- "$P"
+      [ -n "$(git ls-files -- "$P")" ] && CAMINHOS+=("$P")
+    done
     git commit --only --no-verify -m "feat({site}): guia 'Como escolher' de {slug} escrito via skill (+ análise de concorrentes pra keyword '{keyword}')" \
       -m "Co-Authored-By: {modelo da sessão} <noreply@anthropic.com>" \
-      -- sites/{site}/src/content/reviews/{slug}.mdx \
-         docs/painel/_data/competitor-analyses/{keyword-slug}.md
+      -- "${CAMINHOS[@]}"
     git push origin main
     ```
     `--no-verify` é OBRIGATÓRIO: o pre-commit hook roda `audit-article.ts` no artigo staged e bloqueia se houver erros — artigo ainda em construção sempre tem.
@@ -916,7 +916,7 @@ Verificação antes de salvar: na seção Conclusão, nenhum `<a href="/{slug}/"
 
 ## Quando NÃO usar essa skill
 
-- **Artigo travado** (`contentLocked: true`): o painel rejeita save em /guide endpoints (HTTP 423). Skill grava direto via Edit tool (não passa pelo painel) — funciona tecnicamente, mas editorialmente: se o artigo tá travado, há razão (SEO estável). Pergunta antes de prosseguir.
+- **Artigo travado** (`contentLocked: true` no frontmatter, lido no passo 3): pare e avise. Só siga com o sim explícito do usuário, destravando antes de editar (botão Destravar do painel ou `contentLocked: false`), como manda o CLAUDE.md.
 - **Artigo sem produtos** (`products: []` vazio): guide sem categoria concreta fica vago. Abortar e orientar adicionar produtos primeiro.
 - **Falta de bíblia** dos produtos: rodar `bun scripts/sync-biblias-r2.ts --apply` primeiro. Sem as bíblias, o guide fica genérico demais (não consegue inferir critérios da categoria).
 - **Site recém-criado com 1 artigo só**: skill funciona mas peer list vai estar vazia → nenhum link para peer article (links de produto seguem valendo). OK, é o estado natural.

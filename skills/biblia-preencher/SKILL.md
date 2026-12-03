@@ -75,8 +75,9 @@ Você é o curador editorial de produto. O usuário passa um ASIN (ou nome de pr
    **Quando pular (a única exceção):** se `imagensVerificadasEm` existe E a lista de imagens não mudou desde então (mesma quantidade e mesmas URLs), as imagens já foram lidas numa passada anterior — pule e diga isso no relatório. Qualquer imagem nova ou lista diferente → lê tudo de novo. Isso mantém a garantia sem reler as mesmas imagens a cada execução.
 
    ```bash
-   curl -s -o /tmp/<ASIN>-<n>.jpg "<url>"
-   sips -Z 1400 /tmp/<ASIN>-<n>.jpg --out /tmp/<ASIN>-<n>-s.jpg   # imagens de fabricante chegam a 8000x8000 / 8 MB
+   # {scratchpad} = a pasta de rascunho da sessão
+   curl -s -o {scratchpad}/<ASIN>-<n>.jpg "<url>"
+   sips -Z 1400 {scratchpad}/<ASIN>-<n>.jpg --out {scratchpad}/<ASIN>-<n>-s.jpg   # imagens de fabricante chegam a 8000x8000 / 8 MB
    ```
    Depois `Read` no arquivo reduzido.
 
@@ -128,7 +129,7 @@ Sempre carimba `imagensVerificadasEm`, inclusive quando não achou nada — sen�
 
 **"Não perder informação" não é o mesmo que "não editar".** Mover o texto superado pra `dadosInconsistentes` preserva o registro e tira a afirmação errada do campo que é publicado. Nada some.
 
-Isso é o grupo **(B)** da `biblia-auditar` — *claim curado que contradiz o bruto quando o bruto tem o valor certo → alinhar ao bruto* — aplicado à imagem como fonte. Não é exceção nova.
+Isso é o grupo **(B)** da `biblia-auditar-em-massa` — *claim curado que contradiz o bruto quando o bruto tem o valor certo → alinhar ao bruto* — aplicado à imagem como fonte. Não é exceção nova.
 
 **Corrige quando** o rótulo dá valor definido. Kimera (150/300 mg) e Lavitan ("sem açúcares" × 0,4 g declarados) entraram aqui.
 **Só flag quando** a imagem complica sem dar valor único. Caso Sustagen: "30% menos açúcar que a fórmula anterior" e "55% menos que achocolatados comuns" são **as duas verdadeiras**, com bases de comparação diferentes. Não há o que corrigir; a decisão é sempre citar a base.

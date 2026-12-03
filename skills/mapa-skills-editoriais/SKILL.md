@@ -22,10 +22,10 @@ Args: as skills de objeto (bíblia, página, artigo e partes, categoria, institu
 |---|---|
 | `biblia-preencher` | curar os 7 campos editoriais de UMA bíblia (aceita `--enriquecer` = backfill sem sobrescrever) |
 | `biblia-preencher-em-massa` | idem pra VÁRIAS em paralelo (≤10 sub-agents isolados); botão roxo "✨" do produtos.html |
-| `biblia-auditar` | auditar+corrigir UMA (propor→aprovar; carimba lastAuditedAt + push R2 sempre) |
+| `biblia-auditar` | auditar+corrigir UMA (aplica sem pedir aprovação; carimba lastAuditedAt + push R2 sempre) |
 | `biblia-auditar-em-massa` | idem pra VÁRIAS, isoladas, auto-fix de direção conhecida; 2ª etapa do `--audit` ou sozinha |
 | `biblia-criar` | (piloto, só com o Marcelo, só no repo) criar os campos BRUTOS de produto sem bíblia, lendo a Amazon sem conta e o site do fabricante; rascunho por padrão, grava só com o sim dele |
-| `biblia-opinioes-revisar` | (piloto, só com o Marcelo, só no repo) revisar as opiniões dos compradores antes do preenchimento; só propõe o que tirar, não grava na bíblia |
+| `biblia-opinioes-revisar` | (piloto, só com o Marcelo, só no repo) revisar as opiniões dos compradores antes do preenchimento; só propõe o que tirar e não grava na bíblia (na criação pela `biblia-criar`, a revisão é aplicada no mesmo lote) |
 
 Pré-requisito das quatro primeiras: bíblia criada + dados brutos + imagem no editor-v2.
 
@@ -35,7 +35,7 @@ Pré-requisito das quatro primeiras: bíblia criada + dados brutos + imagem no e
 |---|---|
 | `pagina-produto-criar` | preencher os 6 campos de UM stub |
 | `pagina-produto-criar-em-massa` | todos os stubs vazios de um site (ou subset por ASIN), paralelo; flag `--audit` |
-| `pagina-produto-auditar` | audit read-only de UMA página (27 categorias, cruza com bíblia) |
+| `pagina-produto-auditar` | audit de UMA página (27 categorias, cruza com bíblia); julgamento é só relatório, o mecânico é aplicado direto |
 | `pagina-produto-auditar-em-massa` | VÁRIAS páginas, isoladas (≤10 por leva): mecânica na mãe (audit-editorial + guardas), sub-agents no julgamento; auto-aplica só conserto de FATO; descobre as pendentes sem `-last.md` |
 
 Pré-requisito: stub criado via "+ Nova página de produto" no site detail.

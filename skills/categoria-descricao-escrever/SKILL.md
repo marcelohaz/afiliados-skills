@@ -75,13 +75,14 @@ Se ambos faltam (categoria não existe nos reviews E não tem entry no config), 
 
 4. **Extrair `categoryDescriptions` atual**: capturar o objeto `categoryDescriptions: { ... } as Record<string, string>` (regex `BLOCK_RE` em `_lib/category-desc.ts:20`). Detectar:
    - Entry já existe pra esse `categorySlug` (vai substituir) — capturar HTML antigo pra contexto e backup mental.
+   - O HTML antigo começa com `<!-- contentLocked: true -->` (categoria travada): pare e pergunte antes de seguir (ver "Quando NÃO usar essa skill").
    - Entry não existe (vai adicionar nova).
 
 5. **Detectar `categoryName`** (nome bonito da categoria):
    - Listar `sites/{site}/src/content/reviews/*.mdx`
    - Pra cada `.mdx`, ler frontmatter e extrair `category` e `categorySlug` (se houver ambos)
    - Buscar artigo com `categorySlug === {param categorySlug}`; se achar, `categoryName = category`
-   - Se nenhum artigo tem esse `categorySlug` (categoria órfã), fallback: `categoryName = categorySlug` (slug cru, sem capitalizar — paridade com `category-desc.ts:420`: `fromReviews.get(slug)?.name ?? slug`)
+   - Se nenhum artigo tem esse `categorySlug` (categoria órfã), fallback: `categoryName = categorySlug` (slug cru, sem capitalizar — paridade com `handleGet` em `_lib/handlers/category-desc.ts`: `review?.name ?? slug`)
 
 5.1. **GUARD de slug acentuado/malformado (canon 2026-06-19) — OBRIGATÓRIO antes de gravar:**
    - Ao listar os `categorySlug` dos artigos, **normalize acento pra comparar** (`s.normalize('NFD').replace(/[̀-ͯ]/g,'')`).
@@ -128,7 +129,7 @@ Se ambos faltam (categoria não existe nos reviews E não tem entry no config), 
     ```
     Depois siga no passo 14. Para o Marcelo, os passos 10 a 13 seguem como estão.
 
-10. **Backup** ANTES de sobrescrever (paridade com handler `category-desc.ts:139-147`):
+10. **Backup** ANTES de sobrescrever (paridade com `makeBackup` em `_lib/handlers/category-desc.ts`):
     ```bash
     # raiz do repo — o cwd do Bash reseta pra ~/Documents/Claude em sessão continuada; sem isto o mkdir cria a árvore LÁ (medido 03/09/26)
     cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" && test -f docs/painel/sites-meta.json || { echo "⛔ cwd errado ($(pwd)): rode a partir da raiz do ProjetoAfiliados"; exit 1; }
@@ -144,7 +145,7 @@ Se ambos faltam (categoria não existe nos reviews E não tem entry no config), 
     
     **Caso A — entry já existe** (`'{categorySlug}': \`...\`,` OU `"{categorySlug}": \`...\`,`):
     - `old_string` = entry completa, formato: `<aspa>{categorySlug}<aspa>: \`...HTML antigo completo...\`,` — note que a chave pode estar entre aspas simples OU duplas (ENTRY_RE em `category-desc.ts:43` aceita ambas; verificar o config real antes de montar o `old_string`)
-    - `new_string` = nova entry sempre com aspas simples: `'{categorySlug}': \`{NOVO HTML}\`,` (paridade com `category-desc.ts:89`)
+    - `new_string` = nova entry sempre com aspas simples: `'{categorySlug}': \`{NOVO HTML}\`,` (paridade com `writeCategoryDescription` em `_lib/category-desc.ts`)
     
     **Caso B — entry ainda não existe** (categoria órfã ou nova):
     - Achar o fim do bloco `categoryDescriptions: { ... }` — geralmente vem fechado com `\n  } as Record<string, string>,`
@@ -172,7 +173,7 @@ Se ambos faltam (categoria não existe nos reviews E não tem entry no config), 
       -- sites/{site}/src/config.ts
     git push origin main
     ```
-    Mensagem é `chore` (não `feat`) — paridade com o handler do painel (`category-desc.ts:288`).
+    Mensagem é `chore` (não `feat`) — paridade com o handler do painel (`handleSave` em `_lib/handlers/category-desc.ts`).
 
 13. **Disparar git pull no painel da VPS**:
     ```bash
@@ -356,10 +357,10 @@ Antes de gravar, faça grep dos padrões abaixo. Se aparecer — corrija.
 
 ### Health absolutes YMYL banidos (Google penaliza páginas afiliadas)
 
-- "uso regular é seguro" → "tolerado pela maioria. Consulte um profissional se tem comorbidade"
+- "uso regular é seguro" → apague o absoluto e não escreva nada no lugar
 - "alternativa segura" → "alternativa mais leve"
-- "não causa dano" → "sem evidência de impacto em pessoas saudáveis em doses recomendadas"
-- "sem efeitos colaterais" → "efeitos colaterais raros quando reportados"
+- "não causa dano" → apague o absoluto e não escreva nada no lugar
+- "sem efeitos colaterais" → apague o absoluto e não escreva nada no lugar
 - "cientificamente comprovado" / "100% seguro" / "sem riscos" → qualificar
 
 ### Voz-eximir-responsabilidade (não use fabricante como muleta)
@@ -377,7 +378,7 @@ Listas, regex e tetos vivem em `docs/painel/_data/chavoes-por-nicho.json`: cite 
 ## Quando NÃO usar essa skill
 
 - **Categoria sem artigos** E **sem entry no config**: skill aborta. Cria categoria adicionando artigos primeiro.
-- **Categoria travada** (`<!-- contentLocked: true -->` no início do HTML atual): o painel rejeita save em HTTP 423 (`category-desc.ts:250-254`). Skill grava direto via Edit tool (não passa pelo painel) — funciona, mas pergunta antes (há razão pra trava).
+- **Categoria travada** (`<!-- contentLocked: true -->` no início do HTML atual): o painel rejeita save em HTTP 423 (`handleSave` em `_lib/handlers/category-desc.ts`). Skill grava direto via Edit tool (não passa pelo painel) — funciona, mas pergunta antes (há razão pra trava).
 
 ## Armadilhas recorrentes
 

@@ -170,14 +170,6 @@ O endpoint preserva `status`/`nota` de quem continua, faz backup em
 Ele devolve `removidos[]` com a anotação de quem saiu — **mostrar antes de
 descartar**: anotação humana não se reconstrói por medição.
 
-⚠️ **O import não faz commit** (19/10/2026): o handler grava
-`docs/painel/amazon-sites.json` na VPS, mas o arquivo não está na whitelist do
-commit automático. Até isso ser consertado, confira na VPS
-(`git status --short docs/painel/amazon-sites.json`) e, se estiver sujo, faça o
-commit lá mesmo e envie. Se o gancho de envio da VPS barrar por testes de
-outras rotas, confira que o commit só tem esse arquivo antes de usar
-`PULAR_TESTES_PAINEL=1`.
-
 ⚠️ **Se a lista final não foi lida nem colada, diga com todas as letras que o
 espelho NÃO foi atualizado**, e desde quando está parado. Sem isso, a próxima
 execução apresenta inferência sobre dado velho como se fosse medição.

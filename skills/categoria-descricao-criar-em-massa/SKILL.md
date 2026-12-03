@@ -51,7 +51,7 @@ Os grupos **sem semente** (glutamina, termogênico, bicicletas) são os mais arr
 
 ```bash
 bash scripts/git-pull-seguro.sh "skill-categoria-descricao-criar-em-massa" || exit 1
-bun scripts/categoria-desc-alvos.ts --json
+bun scripts/categoria-desc-alvos.ts --json   # com `--site {site}` no pedido: acrescente `--site {site}`
 ```
 
 Devolve `{ total, grupos: [{categorySlug, alvos, irmasExistentes}], pulados }`.

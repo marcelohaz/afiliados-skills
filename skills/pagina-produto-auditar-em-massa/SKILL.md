@@ -120,7 +120,7 @@ paridade literal usa `--report-only`.
    conteúdo LIMPA e usa `fetch` + `merge --ff-only` quando há outra sessão escrevendo
    (stash é global e varre trabalho em voo alheio). Já imprime a linha de controle e
    sai 1 se faltar commit do remote.
-   ⚠ Use `-u` e **não engula o erro do pull**. Sem a linha de controle não dá pra
+   ⚠ **Não engula o erro do pull**. Sem a linha de controle não dá pra
    distinguir "puxei e não tem" de "não puxei" (caso real 2026-08-13).
 
 2. **Chave-mestra do site**: pra cada site do lote,
@@ -136,13 +136,15 @@ Uma página está **pendente de auditoria** quando as duas coisas valem:
 2. **NÃO existe** `docs/biblias-v2/.audits/products/{site}-{slug}-last.md` **no disco**.
 
 ```bash
-python3 - <<'PY'
+python3 - "{alvo}" <<'PY'
 import os, re, glob, json, sys
 alvo = sys.argv[1] if len(sys.argv) > 1 else 'todas'   # 'todas' | '{site}' | '{site}/{slugs}'
+so = {x.strip() for x in alvo.split('/', 1)[1].split(',') if x.strip()} if '/' in alvo else set()   # '{site}/slug1,slug2': só esses slugs
 pend = {}
 padrao = 'sites/*/src/content/products/*.mdx' if alvo == 'todas' else f'sites/{alvo.split("/")[0]}/src/content/products/*.mdx'
 for f in sorted(glob.glob(padrao)):
     site, slug = f.split('/')[1], os.path.basename(f)[:-4]
+    if so and slug not in so: continue
     raw = open(f, encoding='utf-8').read()
     fm = (re.match(r'^---\n([\s\S]*?)\n---', raw) or [None, raw])[1]
     if '{/* STUB GERADO POR ' in raw: continue

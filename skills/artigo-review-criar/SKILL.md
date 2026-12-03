@@ -41,7 +41,11 @@ Você é o curador editorial que escreve o conteúdo do produto-no-artigo. O art
 
 ## Pré-requisitos
 
-O `.mdx` do artigo já existe em `sites/{site}/src/content/reviews/{slug}.mdx` com lineup de produtos (criado pelo make-reviews-stub) ou recém-adicionado (add-products-stub). Se não existir, abortar com mensagem clara apontando o botão "✨ Criar artigo" no site detail.
+<!-- comum:trava-do-site -->
+- **Site sem a edição travada (chave-mestra do `CLAUDE.md`).** Antes de gravar no site (`sites/{site}/src/content/`, ou o `config.ts` quando é ele que a skill edita), confira, com o site em que a skill vai gravar no lugar de `{site}`: `python3 -c "import json;print(json.load(open('docs/painel/sites-meta.json'))['{site}'].get('contentLocked'))"`. Saiu `True`: pare e avise que o site está com a edição travada (destrava-se no painel do site, controle "Proteção"). Não edite nem contorne. Sem esta conferência quem barra é o gancho de envio, só no fim, com o trabalho todo feito.
+<!-- /comum:trava-do-site -->
+
+O `.mdx` do artigo já existe em `sites/{site}/src/content/reviews/{slug}.mdx` com lineup de produtos (criado pelo make-reviews-stub) ou recém-adicionado (add-products-stub). Se não existir, abortar com mensagem clara apontando o botão "+ Criar artigo" no site detail.
 
 A bíblia do ASIN está OK (conferido pela trava do painel quando o stub foi criado). A página de produto pode não existir: desde 15/11/2026 o painel aceita produto sem página nos sites que não montam página para todo produto. A escrita lê só a bíblia, então nada muda aqui.
 
@@ -110,7 +114,7 @@ Na própria SKILL.md você verá "lineup" em contexto técnico (passos do fluxo,
    - `voz_eximir_responsabilidade` (v1.19.1) → ban "X mg declarados" parentético, "declarado pelo fabricante", "todos/todas/doses declaradas pelo fabricante", "sem mg declarado". Inclui "segundo a [marca]" em spec factual: rendimento/economia/velocidade afirme direto, sem atribuir (atribuição só pra recomendação tipo "a HP recomenda 50-100 págs/mês")
    - **`voltagem_so_em_specs` (régua dura)** → não cite voltagem, nem na prosa nem numa row "Voltagem": o mesmo modelo tem versão 110V e 220V em ASINs diferentes e o comprador escolhe no anúncio. Única exceção: o `specsAmazon`, a `descricaoProduto` ou o `sobreEsteItem` deste ASIN dizem "bivolt" ou uma faixa contínua ("100-240V", "110-220V"); `doFabricante` e `conteudoBrutoFabricante` não bastam (decisão do Marcelo, 02/09/2026). Potência por tensão ("1800W 110V | 2000W 220V") são versões separadas, não bivolt. Aquecimento de alta potência (air fryer, ferro, secador, chaleira) é voltagem única: não afirme bivolt. Dica de segurança elétrica do guia (tomada de 20A) não é claim do produto.
    - `health_absolutes_banidos` → "uso regular é seguro", "alternativa segura", "não causa dano" = 0 (YMYL, v1.19.0)
-   - `chavoes_estruturais_max` → "ocupa o papel" cap 2, "rotina de emagrecimento" cap 4, "sustenta intensidade" cap 4 (v1.19.0)
+   - `chavoes_estruturais_max` (bloco Pré Treino) → "ocupa o papel" cap 2, "rotina de emagrecimento" cap 4, "sustenta intensidade" cap 4 (v1.19.0)
    - `concordancia_quebrada_regex` → composiçãos/combinaçãos/"a produto"/"a formigamento"/"no em 20XX" = 0 (v1.19.0)
    - `comparacoes_max.max_valores_numericos_por_frase` (por nicho) → max 2 valores mg/g/R$ por frase (v1.19.0)
    - `medico_tecnico_max` (por nicho) e `industrial_max` → referência, como todo teto numérico: encurte ou omita a frase repetida, nunca troque a palavra por sinônimo
@@ -128,7 +132,7 @@ Na própria SKILL.md você verá "lineup" em contexto técnico (passos do fluxo,
 
    Se pull falhar (rede offline, conflito), seguir mesmo assim — o stash pop pode pegar stale. Documentar no relatório.
 
-2. **Read artigo**: `Read sites/{site}/src/content/reviews/{slug}.mdx`. Se 404, abortar.
+2. **Read artigo**: `Read sites/{site}/src/content/reviews/{slug}.mdx`. Se 404, abortar. Se o frontmatter tem `contentLocked: true` (artigo travado): pare e avise. Só siga com o sim explícito do usuário, destravando antes de editar (botão Destravar do painel ou `contentLocked: false`), como manda o CLAUDE.md.
 
 3. **Localizar o produto** no `products[]` do frontmatter pelo ASIN. Se não encontrado APÓS o pull, abortar com mensagem "Produto X não está no lineup do artigo; use '+ Adicionar produto' antes" — agora sim com confiança que o local está sincronizado.
 
@@ -219,7 +223,7 @@ dos produtos.
 | **Cenário concreto** | "Se você imprime poucas páginas por mês e quer custo baixo de entrada..." |
 | **Adjetivo posicional + perfil** | "Vegano e com sabor agradável, serve para quem..." |
 
-**Limite duro**: máximo **2 produtos por artigo** podem usar "ocupa o papel de [badge]" (já está no JSON como `chavoes_estruturais_max.ocupa o papel: 2`). Os demais variam.
+**Limite duro**: máximo **2 produtos por artigo** podem usar "ocupa o papel de [badge]" (no JSON, só o bloco Pré Treino tem `chavoes_estruturais_max.ocupa o papel: 2`). Os demais variam.
 
 **Auto-check antes de gravar**: grep `ocupa o papel` no review gerado. Se aparecer, reescreva a abertura: o sub-agent não vê os irmãos, então não sabe se os 2 do teto já foram usados — quem conta o conjunto é o critério 16 da `artigo-reviews-auditar`.
 
@@ -261,7 +265,7 @@ Aberturas variam (Se você prioriza X / Para quem busca X / Ideal para quem X / 
 
 - **subtitle** (10-150 chars): híbrido keyword-first (lead com a keyword + gancho, sem dois-pontos, ≤13 palavras); ver "Os 6 campos".
 
-- **shortDescription** (50-250 chars): para quem é / o que faz de melhor em linguagem literal, depois 2-3 dados, fecho de fato. Sem molde ("Ideal pra quem… Você ganha…"). **HARD CAP 250 chars.** Drop "[Tipo] brasileiro/a da [marca]", drop "preço médio em torno", drop público verboso. Ver seção dedicada abaixo com 3 moldes + exemplos.
+- **shortDescription** (50-250 chars): para quem é / o que faz de melhor em linguagem literal, depois 2-3 dados, fecho de fato. Sem molde ("Ideal pra quem… Você ganha…"). **HARD CAP 250 chars.** Drop "[Tipo] brasileiro/a da [marca]", drop "preço médio em torno", drop público verboso. Ver seção dedicada abaixo (sem molde fixo) + exemplos.
 
 9. **Validar antes de devolver** (é o sub-agent do 7.5 quem faz este passo). Tamanho e contagem de valores se medem com script, não a olho: grave os campos num JSON em `{scratchpad}/{site}-{slug}-{ASIN}/campos.json` (pasta por produto: com o nome fixo `campos.json` na raiz, um sub-agent sobrescrevia o do outro; notas de 02/09 a 26/09/2026) e rode
    ```bash
@@ -397,7 +401,7 @@ assinatura em 18% das páginas da rede; "entrega" e "ganha" fora do sentido lite
 **Drop SEMPRE:**
 - ❌ "**brasileiro da [marca]**" — marca já está no campo `name` (renderizado no card acima)
 - ❌ "**todos declarados pelo fabricante**" — implícito
-- ❌ "**preço médio em torno de R$ X**" como abertura — preço pode fechar, não abrir
+- ❌ "**preço médio em torno de R$ X**" como abertura — preço não abre, e também não é fecho padrão (item 3 da Estrutura acima)
 - ❌ **Público-alvo verboso** ("Voltado para quem treina em rotina de emagrecimento e quer manter intensidade no treino mesmo em déficit calórico...")
 - ❌ **Lista completa de ingredientes** — pega só 2-3 chave, resto vai pro fullReview
 - ❌ Moldes de abertura/fecho ("Ideal pra quem", "Feito pra quem", "Você ganha", "Destaque para", "Custo-benefício forte pra")

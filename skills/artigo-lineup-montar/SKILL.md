@@ -30,7 +30,7 @@ Detecção: se tem `/` seguido de kebab-case → artigo existente. Senão → ke
 - **Classificar tipo pela tabela `specs` da PÁGINA, nunca por regex no nome.** O campo `Tipo` responde direto. Ver Armadilha 1 — errei duas vezes no mesmo dia e a página tinha a resposta nas duas.
 - **Página é fonte principal, bíblia é apoio.** Fato e classificação saem da página; vendas, marca, disponibilidade e `pontosFracos` saem da bíblia, porque a página não tem os três primeiros e **pode perder o quarto**.
 - **`comprasMesPassado = 0` ordena, não elimina.** Não é "vendeu zero": é "a Amazon não exibe o widget", threshold estimado em **>50/mês** ([[afiliados.semantica.compras-mes-passado-0]]). Ausência de sinal não é sinal negativo: o `0` manda o produto pro **fim da fila**, e quem corta é o teto de tamanho.
-- **Todo item do relatório carrega o ASIN**; o **nome** sai LIDO do `.mdx` (nunca de memória) e o **preço** sai de `snapshot.precoBRL` da bíblia (dado datado; o `schemaPrice` da página é arredondamento editorial) — se divergirem >20%, reporte os dois. Ver Armadilha 4 e a regra de preço na Etapa 4.
+- **Todo item do relatório carrega o ASIN**; o **nome** sai LIDO do `.mdx` (nunca de memória) e o **preço** sai de `snapshot.precoBRL` da bíblia (dado datado; o `schemaPrice` da página é arredondamento editorial) — se divergirem >20%, reporte os dois. Ver Armadilha 5 e a regra de preço na Etapa 4.
 - **Não faz deploy, não escreve `.mdx` de review.** Com `--aplicar` ela só chama os endpoints do painel, que são os mesmos dos botões da UI.
 - **Terminologia:** "lineup" é jargão técnico interno (o `products[]` do frontmatter). No texto editorial dos `.mdx` a palavra é BANIDA — a `artigo-reviews-auditar` flagra como crítico. Aqui é a régua descrevendo a si mesma, igual nos nomes de critério.
 
@@ -916,7 +916,7 @@ Abre com a **rubrica da Etapa 1**, resumida. Ela vem primeiro porque é o crité
 EXCLUSÕES         o livro-razão do CHECKPOINT, agora completo — inclui o passo 6
                   (tamanho), que não existia quando o checkpoint imprimiu
 LIMÍTROFES        quem a Etapa 3 marcou assim, com a prova e o que mudaria se entrasse
-SEM PÁGINA        o que a 2b listou, se algo foi criado no meio do caminho
+SEM PÁGINA        o que a 2b listou (página nova não se cria: ver Invariantes)
 ```
 
 **O livro-razão aparece DUAS vezes de propósito**, e não é redundância: no checkpoint ele é parcial e serve pra você discordar cedo; no relatório é completo e serve de registro do que foi decidido. Se o usuário mandou repor algo no checkpoint, o relatório mostra o produto **dentro** do lineup, não na lista de fora.
@@ -1018,6 +1018,8 @@ curl -sS -H "Authorization: Basic $AUTH_B64" -H 'content-type: application/json'
 ```
 
 `subtitle` é aceito pelos DOIS, apesar do comentário do código só documentar `{asin, badge?}` — conferido na implementação.
+
+**Devolva a URL do editor no fim:** a resposta do `make-reviews-stub` traz `redirectUrl` (`/editor-artigo.html?site={site}&slug={slug}`). Imprima no relatório `$PAINEL_URL` + esse caminho; no artigo que já existia, monte a mesma URL com o site e o slug.
 
 **Espere entre levas e valide o campo `added` da resposta.** O `add-products-stub` tem rate-limit por artigo — `checkCooldown({ cooldownMs: 5_000 })`, ou seja **5 segundos** entre chamadas no mesmo artigo. Quando estoura, devolve `ok:false` e **a leva some em silêncio**. Se a próxima entrar, a ordem quebra. Ver Armadilha 3.
 
@@ -1141,7 +1143,7 @@ artigo-lineup-montar melhordosom "melhor caixa de som jbl"
 artigo-lineup-montar melhordosom "melhor caixa de som jbl" --aplicar
 ```
 
-Args canônico: `Skill(skill="afiliados-skills:artigo-lineup-montar", args="melhordosom \"melhor caixa de som jbl\"")`
+Args canônico: `Skill(skill="artigo-lineup-montar", args="melhordosom \"melhor caixa de som jbl\"")`
 
 ## Registrar desvio de execução (obrigatório quando houver)
 

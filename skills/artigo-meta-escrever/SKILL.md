@@ -50,7 +50,7 @@ O `.mdx` do artigo já existe em `sites/{site}/src/content/reviews/{slug}.mdx` c
 
 ## Fluxo
 
-1. **Parse args**: detecta URL vs canônico, extrai `site` e `slug`. Valida `site` em `slug` em `[a-z0-9-]+`. Se ambíguo, perguntar.
+1. **Parse args**: detecta URL vs canônico, extrai `site` e `slug`. Valida `site` e `slug` em `[a-z0-9-]+`. Se ambíguo, perguntar.
 
 1.5. **Git pull antes de ler arquivos locais** (CRÍTICO — evita estado stale):
    ```bash
